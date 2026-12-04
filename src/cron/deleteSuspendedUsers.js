@@ -12,16 +12,12 @@ cron.schedule(timer, async () => {
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-    // Get 5 minutes ago
-    const fiveMinutesAgo = new Date();
-    fiveMinutesAgo.setMinutes(fiveMinutesAgo.getMinutes() - 5);
-
     try
     {
         // Find suspended users
         const users = await User.find({
             status: "suspended",
-            "statusTimestamps.suspendedAt": { $lte: fiveMinutesAgo } 
+            "statusTimestamps.suspendedAt": { $lte: thirtyDaysAgo }
         }).select("_id").lean();
         if(!users.length) return;
 
