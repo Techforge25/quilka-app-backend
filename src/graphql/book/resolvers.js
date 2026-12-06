@@ -1,8 +1,8 @@
 const { isValidObjectId } = require("mongoose");
 const Book = require("../../models/bookModel");
 const convertToMongoId = require("../../utils/convertToMongoId");
-const { ApiError } = require("@google/genai");
 const ApiResponse = require("../../utils/ApiResponse");
+const ApiError = require("../../utils/ApiError");
 const { emptyList } = require("../../constants");
 
 const queries = {
