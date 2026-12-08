@@ -276,8 +276,17 @@ const promptGuideForCoverImage = ({ authorName, content, illustrationStyle, size
 
     Back Cover Layout & Graphic Design Elements:
     - Story Blurb Block: Neatly framed, legible story summary text in the center area for the book: ${content}. Only if the content sounds like a story. If it sounds like a custom prompt supplied by the user then ignore. And write your own quotes as a summary based on the prompt.
+
     - Author Credit: Neatly displayed credit near the bottom: "Written by ${authorName}".
-    - Commercial Publishing Details: Include a small, clean rectangular white barcode/ISBN box neatly aligned in the bottom corner.
+
+    - Commercial Publishing Details:
+    - Include a small, clean rectangular white barcode/ISBN box neatly aligned in the bottom-right corner of the back cover.
+    - Reserve a separate clean, empty rectangular white space in the bottom-left corner of the back cover for a QR code that will be added programmatically after image generation.
+    - The reserved QR code area must have a plain white background with no text, patterns, illustrations, decorative elements, or other objects.
+    - Keep sufficient clear spacing and padding around both the barcode/ISBN box and the reserved QR code area.
+    - Ensure both areas are visually balanced, properly aligned, and do not overlap with each other or any cover typography.
+    - Do NOT generate, draw, imitate, or attempt to create a QR code. The QR code will be added programmatically after image generation.
+    - The barcode/ISBN must remain part of the generated artwork.
 
     Background Illustration & Spot Art:
     - A cohesive, gentle environment illustration from the story world (${content}) extending across the entire canvas to all four edges while framing the central text gracefully.
