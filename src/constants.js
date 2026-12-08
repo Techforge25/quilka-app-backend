@@ -13,8 +13,10 @@ const environment = {
     staging: { adminFrontendURL: "https://quilka-admin-staging.vercel.app" },
     local: { adminFrontendURL: "http://localhost:3000" }
 };
-
 const adminFrontendURL = environment[process.env.NODE_ENV].adminFrontendURL;
+
+// Website URL
+const websiteURL = "https://quilkastories.com";
 
 // Cors options
 const corsOptions = {
@@ -150,6 +152,7 @@ module.exports = {
     isLocal,
     environment,
     adminFrontendURL,
+    websiteURL,
     superAdminId,
     corsOptions,
     cookieOptions,

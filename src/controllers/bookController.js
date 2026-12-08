@@ -19,6 +19,7 @@ const { markNotFoundCache } = require("../utils/markNotFoundCache");
 const { getNotFoundKey } = require("../utils/redisKeys");
 const { saveTokenConsumption } = require("../utils/saveTokenConsumption");
 const { computeImageGenerationCost } = require("../utils/costComputation");
+const generateQRCode = require("../utils/generateQRCode");
 
 // Create book in custom
 const createBookInCustom = asyncHandler(async (request, response, next) => {
@@ -517,6 +518,9 @@ const createFrontAndCoverImages = asyncHandler(async (request, response, next) =
     const llmResponse = await llm.generateFrontAndCoverImages(frontPrompt, coverPrompt, aiModel, previousReferenceImages);
     const { frontImageBuffer, coverImageBuffer, frontCandidatesTokensDetails, coverCandidatesTokensDetails } = llmResponse;
 
+    // Generate QR code
+    const finalCoverImage = await generateQRCode(coverImageBuffer);
+
     // Compute image generation cost for front and cover combine
     const candidatesTokensDetails = [...frontCandidatesTokensDetails, ...coverCandidatesTokensDetails];
     const { usage, costing } = computeImageGenerationCost(aiModel, { ...llmResponse, candidatesTokensDetails });
@@ -527,7 +531,7 @@ const createFrontAndCoverImages = asyncHandler(async (request, response, next) =
     // Upload to cloudinary from illustration pipeline
     const [uploadFront, uploadCover] = await Promise.all([
         uploadToCloudinary(frontImageBuffer),
-        uploadToCloudinary(coverImageBuffer)
+        uploadToCloudinary(finalCoverImage)
     ]);
     if(!uploadFront) throw new ApiError(500, "Failed to upload front image to cloudinary");
     if(!uploadCover) throw new ApiError(500, "Failed to upload cover image to cloudinary");
@@ -581,6 +585,9 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
     const llmResponse = await llm.generateFrontAndCoverImages(frontPrompt, coverPrompt, aiModel, previousReferenceImages);
     const { frontImageBuffer, coverImageBuffer, frontCandidatesTokensDetails, coverCandidatesTokensDetails } = llmResponse;
 
+    // Generate QR code
+    const finalCoverImage = await generateQRCode(coverImageBuffer);    
+
     // Compute image generation cost for front and cover combine
     const candidatesTokensDetails = [...frontCandidatesTokensDetails, ...coverCandidatesTokensDetails];
     const { usage, costing } = computeImageGenerationCost(aiModel, { ...llmResponse, candidatesTokensDetails });
@@ -591,7 +598,7 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
     // Upload to cloudinary from illustration pipeline
     const [uploadFront, uploadCover] = await Promise.all([
         uploadToCloudinary(frontImageBuffer),
-        uploadToCloudinary(coverImageBuffer)
+        uploadToCloudinary(finalCoverImage)
     ]);
     if(!uploadFront) throw new ApiError(500, "Failed to upload front image to cloudinary");
     if(!uploadCover) throw new ApiError(500, "Failed to upload cover image to cloudinary");
@@ -708,6 +715,9 @@ const createFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request, res
     const llmResponse = await llm.generateFrontOrCoverImageWithCustomPrompt(dynamicPrompt, aiModel, previousReferenceImages, referenceImageURL);
     const { imageBuffer } = llmResponse;
 
+    // Generate QR code for cover
+    const finalImageBuffer = type === "front" ? imageBuffer : await generateQRCode(imageBuffer);
+
     // Compute image generation cost
     const { usage, costing } = computeImageGenerationCost(aiModel, llmResponse);
     
@@ -715,7 +725,7 @@ const createFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request, res
     await saveTokenConsumption(userId, bookId, aiModel, consumptionType[type], 0, usage, costing);
 
     // Upload to cloudinary from illustration pipeline
-    const uploadResult = await uploadToCloudinary(imageBuffer);
+    const uploadResult = await uploadToCloudinary(finalImageBuffer);
     if(!uploadResult) throw new ApiError(500, "Failed to upload image to cloudinary");
 
     // Set dynamic keys for json payload
@@ -780,6 +790,9 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
     const llmResponse = await llm.generateFrontOrCoverImageWithCustomPrompt(dynamicPrompt, aiModel, previousReferenceImages, referenceImageURL);
     const { imageBuffer } = llmResponse;
 
+    // Generate QR code for cover
+    const finalImageBuffer = type === "front" ? imageBuffer : await generateQRCode(imageBuffer);
+
     // Compute image generation cost
     const { usage, costing } = computeImageGenerationCost(aiModel, llmResponse);
     
@@ -787,7 +800,7 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
     await saveTokenConsumption(userId, bookId, aiModel, consumptionType[type], 0, usage, costing);
 
     // Upload to cloudinary from illustration pipeline
-    const uploadResult = await uploadToCloudinary(imageBuffer);
+    const uploadResult = await uploadToCloudinary(finalImageBuffer);
     if(!uploadResult) throw new ApiError(500, "Failed to upload image to cloudinary");
 
     // Set dynamic keys for json payload
