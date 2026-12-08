@@ -280,13 +280,11 @@ const promptGuideForCoverImage = ({ authorName, content, illustrationStyle, size
     - Author Credit: Neatly displayed credit near the bottom: "Written by ${authorName}".
 
     - Commercial Publishing Details:
-    - Include a small, clean rectangular white barcode/ISBN box neatly aligned in the bottom-right corner of the back cover.
-    - Reserve a separate clean, empty rectangular white space in the bottom-left corner of the back cover for a QR code that will be added programmatically after image generation.
-    - The reserved QR code area must have a plain white background with no text, patterns, illustrations, decorative elements, or other objects.
-    - Keep sufficient clear spacing and padding around both the barcode/ISBN box and the reserved QR code area.
-    - Ensure both areas are visually balanced, properly aligned, and do not overlap with each other or any cover typography.
-    - Do NOT generate, draw, imitate, or attempt to create a QR code. The QR code will be added programmatically after image generation.
-    - The barcode/ISBN must remain part of the generated artwork.
+    - Do NOT generate, draw, imitate, or include any QR code or barcode.
+    - Do NOT create any reserved white space, empty rectangular box, placeholder, or blank area for a QR code.
+    - Generate the back cover illustration naturally with a complete, cohesive, full-bleed background extending to all four edges.
+    - Keep important text, author credits, characters, and key illustration details away from the bottom-right corner, as a QR code will be added programmatically in that area after image generation.
+    - Do NOT overlap any text or any kind of stuff with QR code area. Always avoid overlapping with QR code area.
 
     Background Illustration & Spot Art:
     - A cohesive, gentle environment illustration from the story world (${content}) extending across the entire canvas to all four edges while framing the central text gracefully.
