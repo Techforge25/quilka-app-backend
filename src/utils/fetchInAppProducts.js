@@ -6,7 +6,7 @@ const fetchInAppProducts = async () => {
     try
     {
         // Get private key
-        const privateKey = getPrivateKey("AuthKey_QP79U3B4RA.p8");
+        const privateKey = getPrivateKey("AppStoreConnectPrivateKey.p8");
 
         // Generate JWT
         const bearerToken = generateAppStoreConnectJWT(privateKey);
