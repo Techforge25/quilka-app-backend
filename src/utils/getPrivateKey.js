@@ -8,7 +8,7 @@ const getPrivateKey = (fileName) => {
         if(!fileName) throw new Error("File name is missing");
 
         // Read
-        const privateKey = readFileSync(path.join(__dirname, `../certificates/${fileName}`), "utf8");
+        const privateKey = readFileSync(path.join(__dirname, `../certificates/apple/${fileName}`), "utf8");
         if(!privateKey) throw new Error("Failed to read file");
         return privateKey;
     }
