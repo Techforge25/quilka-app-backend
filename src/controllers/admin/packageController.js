@@ -8,6 +8,7 @@ const { emptyList } = require("../../constants");
 const FreeCredit = require("../../models/freeCreditModel");
 const { createPackageValidator, updateCreditsAllowanceValidator } = require("../../validators/packageValidator");
 const { isValidObjectId } = require("mongoose");
+const { fetchInAppProducts } = require("../../utils/fetchInAppProducts");
 
 // Create package
 const createPackage = asyncHandler(async (request, response) => {
@@ -81,6 +82,14 @@ const fetchPackages = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, { ...packages, freeCredits }, "Packages have been fetched"));
 });
 
+// Fetch app store packages
+const fetchAppStorePackages = asyncHandler(async (request, response) => {
+    const packages = await fetchInAppProducts();
+
+    // Response
+    return response.status(200).json(new ApiResponse(200, packages, "App store packages have been fetched"));
+});
+
 // Update package
 const updatePackage = asyncHandler(async (request, response) => {
     // Sanitize ID
@@ -130,4 +139,4 @@ const updateCreditsAllowance = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, { enable, credits }, "Credits allowance has been updated"));
 });
 
-module.exports = { createPackage, fetchPackages, updatePackage, updateCreditsAllowance };
+module.exports = { createPackage, fetchPackages, fetchAppStorePackages, updatePackage, updateCreditsAllowance };
