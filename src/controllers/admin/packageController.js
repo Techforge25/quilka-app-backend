@@ -3,122 +3,49 @@ const ApiResponse = require("../../utils/ApiResponse");
 const asyncHandler = require("../../utils/asyncHandler");
 const validatePayload = require("../../utils/validatePayload");
 const { getCache, setCache, deleteCacheByPattern } = require("../../redis/redisHelpers");
-const Package = require("../../models/packageModel");
-const { emptyList } = require("../../constants");
 const FreeCredit = require("../../models/freeCreditModel");
-const { createPackageValidator, updateCreditsAllowanceValidator } = require("../../validators/packageValidator");
+const { updateCreditsAllowanceValidator } = require("../../validators/packageValidator");
 const { isValidObjectId } = require("mongoose");
-const { fetchInAppProducts } = require("../../utils/fetchInAppProducts");
-
-// Create package
-const createPackage = asyncHandler(async (request, response) => {
-    // Sanitize payload
-    const { name, credits, price, description, extras } = validatePayload(createPackageValidator, request.body) || {};
-
-    // Prevent packacge duplication
-    const package = await Package.findOne({ name: { $regex: `^${name}$`, $options: "i" } }).select("_id").lean();
-    if(package) throw new ApiError(400, "Package with this name already exists");
-
-    // Prepare payload
-    const payload = { name, credits, price, description, extras };
-
-    // Create package
-    Package.create(payload)
-    .catch(error => console.log("Failed to create package:", error));
-
-    // Delete cache
-    deleteCacheByPattern(`packages*`)
-    .catch(error => console.log("Failed to delete packages cache:", error));
-
-    // Response
-    return response.status(201).json(new ApiResponse(201, payload, "New package has been created"));
-});
-
-// Fetch packages
-const fetchPackages = asyncHandler(async (request, response) => {
-    const { page = 1, limit = 10 } = request.query;
-
-    // Keys
-    const packageKey = `packages:page:${page}:limit:${limit}`;
-    const creditKey = `freeCredits`;
-
-    // Get from cache
-    let [packages, freeCredits] = await Promise.all([
-        getCache(packageKey),
-        getCache(creditKey)
-    ]);
-
-    if(!packages)
-    {
-        // Get from DB
-        packages = await Package.aggregatePaginate([
-            // Sort
-            { $sort: { createdAt: 1 } },
-
-            // Projection
-            {
-                $project: {
-                    name: 1,
-                    credits: 1,
-                    price: 1,
-                    description: 1,
-                    extras: 1
-                }
-            },
-        ], { page, limit });
-
-        // Set in cache
-        await setCache(packageKey, packages, 60 * 24 * 7);
-    }
-
-    if(!freeCredits)
-    {
-        freeCredits = await FreeCredit.findOne({}).select("credits enable").lean();
-        await setCache(creditKey, freeCredits, 60 * 24 * 7);
-    }
-    if(!packages.totalDocs) return response.status(200).json(new ApiResponse(200, { ...emptyList, freeCredits }, "No packages found"));
-
-    // Response
-    return response.status(200).json(new ApiResponse(200, { ...packages, freeCredits }, "Packages have been fetched"));
-});
+const applePay = require("../../service/apple-pay");
 
 // Fetch app store packages
 const fetchAppStorePackages = asyncHandler(async (request, response) => {
-    const packages = await fetchInAppProducts();
+    // Get from cache
+    const key = `packages:apple-app-store:spreads`;
+    let packages = await getCache(key);
+    if(!packages)
+    {
+        // Get from app store connect
+        packages = await applePay.fetchInAppProducts();
+        if(!packages || !Array.isArray(packages.data)) throw new ApiError(400, "Packages not found");
+
+        // Extract product IDs
+        packages = packages.data.map(package => package.attributes?.productId);
+        await setCache(key, packages, -1);
+    }
 
     // Response
     return response.status(200).json(new ApiResponse(200, packages, "App store packages have been fetched"));
 });
 
-// Update package
-const updatePackage = asyncHandler(async (request, response) => {
-    // Sanitize ID
-    const { packageId } = request.params;
-    if(!isValidObjectId(packageId)) throw new ApiError(400, "Invalid package ID");
-
-    // Sanitize payload
-    const { name, credits, price, description, extras } = validatePayload(createPackageValidator, request.body) || {};
-
-    // Prevent packacge duplication
-    const package = await Package.findOne({ name: { $regex: `^${name}$`, $options: "i" } }).select("_id").lean();
-    if(package && String(package._id) !== String(packageId)) throw new ApiError(400, "Package with this name already exists");
-
-    // Prepare payload
-    const payload = { name, credits, price, description, extras };
-
-    // Update package
-    Package.findByIdAndUpdate(packageId, { $set: payload })
-    .catch(error => console.log("Failed to update package:", error));
-
-    // Delete cache
-    deleteCacheByPattern(`packages*`)
-    .catch(error => console.log("Failed to delete packages cache:", error));
+// Fetch free credit allowance (Free regenerations)
+const fetchCreditsAllowance = asyncHandler(async (request, response) => {
+    // Get from cache
+    const key = `freeCredits`;
+    let freeCredits = await getCache(key);
+    if(!freeCredits)
+    {
+        // Get from DB
+        freeCredits = await FreeCredit.findOne({}).select("credits enable").lean();
+        if(!freeCredits) throw new ApiError(404, "Free regeneration credits allowance not found");
+        await setCache(key, freeCredits, 60 * 24 * 7);
+    }    
 
     // Response
-    return response.status(200).json(new ApiResponse(200, payload, "A package has been updated"));
+    return response.status(200).json(new ApiResponse(200, { freeCredits }, "Free regenerations have been fetched"));
 });
 
-// Update free credits allowance
+// Update free credits allowance (Free regenerations)
 const updateCreditsAllowance = asyncHandler(async (request, response) => {
     // Sanitize ID
     const { creditId } = request.params;
@@ -139,4 +66,4 @@ const updateCreditsAllowance = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, { enable, credits }, "Credits allowance has been updated"));
 });
 
-module.exports = { createPackage, fetchPackages, fetchAppStorePackages, updatePackage, updateCreditsAllowance };
+module.exports = { fetchAppStorePackages, fetchCreditsAllowance, updateCreditsAllowance };
