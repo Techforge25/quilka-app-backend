@@ -17,7 +17,7 @@ class ApplePay {
         }
         catch(error)
         {
-            console.log(`Failed to read file: ${error.message}`);
+            console.log(`Failed to read apple certificate file: ${error.message}`);
         }
     };
 
@@ -49,7 +49,7 @@ class ApplePay {
         {
             // Get private key
             const privateKey = this.getPrivateKey("AppStoreConnectPrivateKey.p8");
-            if(!privateKey) throw new Error("Failed to read file");
+            if(!privateKey) throw new Error("Failed to read apple certificate file");
 
             // Generate JWT
             const bearerToken = this.generateAppStoreConnectJWT(privateKey);
@@ -68,6 +68,167 @@ class ApplePay {
         catch(error)
         {
             console.log(`Failed to fetch in-app products: ${error.message}`);
+            throw error;
+        }
+    }
+
+    // Create in app product
+    async createInAppProduct(name, productId, reviewNote)
+    {
+        try
+        {
+            // Get private key
+            const privateKey = this.getPrivateKey("AppStoreConnectPrivateKey.p8");
+            if(!privateKey) throw new Error("Failed to read apple certificate file");
+
+            // Generate JWT
+            const bearerToken = this.generateAppStoreConnectJWT(privateKey);
+            if(!bearerToken) throw new Error("Bearer token is missing");
+
+            // Create
+            const response = await fetch("https://api.appstoreconnect.apple.com/v2/inAppPurchases", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${bearerToken}`,
+                    Accept: "application/json",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    data: {
+                        type: "inAppPurchases",
+                        attributes: {
+                            name,
+                            productId,
+                            inAppPurchaseType: "CONSUMABLE",
+                            reviewNote
+                        },
+                        relationships: {
+                            app: {
+                                data: {
+                                    type: "apps",
+                                    id: process.env.APPLE_APP_ID
+                                }
+                            }
+                        }
+                    }
+                })
+            });
+
+            // Get response
+            const data = await response.json();
+
+            // Check
+            if(!response.ok) throw new Error(JSON.stringify(data));
+            return data;
+        }
+        catch(error)
+        {
+            console.log(`Failed to create in-app product: ${error.message}`);
+            throw error;
+        }
+    }
+
+    // Create in app product version
+    async createInAppProductVersion(productResourceId)
+    {
+        try
+        {
+            // Get private key
+            const privateKey = this.getPrivateKey("AppStoreConnectPrivateKey.p8");
+            if(!privateKey) throw new Error("Failed to read apple certificate file");
+
+            // Generate JWT
+            const bearerToken = this.generateAppStoreConnectJWT(privateKey);
+            if(!bearerToken) throw new Error("Bearer token is missing");
+
+            // Create
+            const response = await fetch("https://api.appstoreconnect.apple.com/v1/inAppPurchaseVersions", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${bearerToken}`,
+                    Accept: "application/json",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    data: {
+                        type: "inAppPurchaseVersions",
+                        relationships: {
+                            inAppPurchase: {
+                                data: {
+                                    type: "inAppPurchases",
+                                    id: productResourceId
+                                }
+                            }
+                        }
+                    }
+                })
+            });
+
+            // Get response
+            const data = await response.json();
+
+            // Check
+            if(!response.ok) throw new Error(JSON.stringify(data));
+            return data;
+        }
+        catch(error)
+        {
+            console.log(`Failed to create in-app product version: ${error.message}`);
+            throw error;
+        }
+    }
+
+    // Create in app product localization
+    async createInAppProductLocalization(versionId, name, description, locale = "en-US")
+    {
+        try
+        {
+            // Get private key
+            const privateKey = this.getPrivateKey("AppStoreConnectPrivateKey.p8");
+            if(!privateKey) throw new Error("Failed to read apple certificate file");
+
+            // Generate JWT
+            const bearerToken = this.generateAppStoreConnectJWT(privateKey);
+            if(!bearerToken) throw new Error("Bearer token is missing");
+
+            // Create
+            const response = await fetch("https://api.appstoreconnect.apple.com/v2/inAppPurchaseLocalizations", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${bearerToken}`,
+                    Accept: "application/json",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    data: {
+                        type: "inAppPurchaseLocalizations",
+                        attributes: {
+                            locale,
+                            name,
+                            description
+                        },
+                        relationships: {
+                            version: {
+                                data: {
+                                    type: "inAppPurchaseVersions",
+                                    id: versionId
+                                }
+                            }
+                        }
+                    }
+                })
+            });
+
+            // Get response
+            const data = await response.json();
+
+            // Check
+            if(!response.ok) throw new Error(JSON.stringify(data));
+            return data;
+        }
+        catch(error)
+        {
+            console.log(`Failed to create in-app product localization: ${error.message}`);
             throw error;
         }
     }
