@@ -6,8 +6,8 @@ const setCache = async (key, value, minutes = 1) => {
 
     try 
     {
-        // Set new string
-        await redis.set(key, JSON.stringify(value), "EX", minutes * 60);
+        if(minutes < 1) await redis.set(key, JSON.stringify(value)); // Set as infinity
+        else await redis.set(key, JSON.stringify(value), "EX", minutes * 60);
         return true;
     } 
     catch (error) 
