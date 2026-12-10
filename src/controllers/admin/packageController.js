@@ -8,6 +8,34 @@ const { updateCreditsAllowanceValidator } = require("../../validators/packageVal
 const { isValidObjectId } = require("mongoose");
 const applePay = require("../../service/apple-pay");
 
+// Create package
+const createPackage = asyncHandler(async (request, response) => {
+    // Get payload
+    const { name, productId, reviewNote } = request.body;
+
+    // Create
+    const packageData = await applePay.createInAppProduct(name, productId, reviewNote);
+    await deleteCacheByPattern(`packages:apple-app-store:spreads*`);
+
+    // Response
+    return response.status(201).json(new ApiResponse(201, packageData, "Package has been created"));
+});
+
+// Create product localization
+const createProductLocalization = asyncHandler(async (request, response) => {
+    // Get payload
+    const { productResourceId, name, description, locale } = request.body;
+
+    // Create version
+    const version = await applePay.createInAppProductVersion(productResourceId);
+
+    // Create localization
+    const localization = await applePay.createInAppProductLocalization(version.data.id, name, description, locale);
+
+    // Response
+    return response.status(201).json(new ApiResponse(201, localization, "Package localization has been created"));
+});
+
 // Fetch app store packages
 const fetchAppStorePackages = asyncHandler(async (request, response) => {
     // Get from cache
@@ -66,4 +94,5 @@ const updateCreditsAllowance = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, { enable, credits }, "Credits allowance has been updated"));
 });
 
-module.exports = { fetchAppStorePackages, fetchCreditsAllowance, updateCreditsAllowance };
+module.exports = { createPackage, createProductLocalization, fetchAppStorePackages, fetchCreditsAllowance, 
+updateCreditsAllowance };
