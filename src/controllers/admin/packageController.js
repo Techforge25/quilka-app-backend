@@ -6,7 +6,7 @@ const { getCache, setCache, deleteCacheByPattern } = require("../../redis/redisH
 const FreeCredit = require("../../models/freeCreditModel");
 const { updateCreditsAllowanceValidator } = require("../../validators/packageValidator");
 const { isValidObjectId } = require("mongoose");
-const applePay = require("../../service/apple-pay");
+const { applePay } = require("../../service/apple-pay");
 
 // Create package
 const createPackage = asyncHandler(async (request, response) => {
