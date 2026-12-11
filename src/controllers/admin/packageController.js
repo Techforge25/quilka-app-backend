@@ -136,6 +136,36 @@ const createAppStorePriceSchedule = asyncHandler(async (request, response) => {
     return response.status(201).json(new ApiResponse(201, priceSchedule, "App store price schedule has been created"));
 });
 
+// Create app store product availability
+const createAppStoreProductAvailability = asyncHandler(async (request, response) => {
+    const { productResourceId } = request.params;
+
+    // Create availability
+    const availability = await applePay.createInAppProductAvailability(productResourceId);
+
+    // Response
+    return response.status(201).json(new ApiResponse(201, availability, "App store product availability has been created"));
+});
+
+// Fetch app store product availability
+const fetchAppStoreProductAvailability = asyncHandler(async (request, response) => {
+    const { productResourceId } = request.params;
+
+    // Get from cache
+    const key = `packages:apple-app-store:product:${productResourceId}:availability`;
+    let availability = await getCache(key);
+    if(!availability)
+    {
+        // Get from app store connect API
+        availability = await applePay.fetchInAppProductAvailability(productResourceId);
+        if(!availability) throw new ApiError(404, `Product availability not found for Product Resource ID: ${productResourceId}`);
+        await setCache(key, availability, -1);
+    }
+
+    // Response
+    return response.status(200).json(new ApiResponse(200, availability, "App store product availability has been fetched"));
+});
+
 // Fetch free credit allowance (Free regenerations)
 const fetchCreditsAllowance = asyncHandler(async (request, response) => {
     // Get from cache
@@ -176,4 +206,5 @@ const updateCreditsAllowance = asyncHandler(async (request, response) => {
 
 module.exports = { createPackage, createProductLocalization, generateAppStoreBearerToken, 
 fetchAppStorePackages, fetchAppStorePricePoints, createAppStorePriceSchedule, 
-fetchCreditsAllowance, updateCreditsAllowance };
+createAppStoreProductAvailability, fetchAppStoreProductAvailability, fetchCreditsAllowance, 
+updateCreditsAllowance };
