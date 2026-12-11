@@ -1,7 +1,27 @@
 const { readFileSync } = require("fs");
 const path = require("path");
 const jwt = require("jsonwebtoken");
-const ApiError = require("../utils/ApiError");
+
+// Apple pay error
+class ApplePayError extends Error {
+    constructor(statusCode, message = "Something went wrong", data = null, stack = "")
+    {
+        super(message);
+        this.statusCode = Number(statusCode);
+        this.message = message;
+        this.data = data;
+        this.success = false;
+
+        if(stack)
+        {
+            this.stack = stack;
+        }
+        else
+        {
+            Error.captureStackTrace(this, this.constructor);
+        }        
+    }
+}
 
 // Apple pay service
 class ApplePay {
@@ -135,7 +155,7 @@ class ApplePay {
             if(!response.ok)
             {
                 const { status, title, detail } = data.errors[0];
-                throw new ApiError(Number(status), `${title}. ${detail}`);
+                throw new ApplePayError(status, `${title}. ${detail}`);
             }
             return data;
         }
@@ -185,7 +205,7 @@ class ApplePay {
             if(!response.ok)
             {
                 const { status, title, detail } = data.errors[0];
-                throw new ApiError(Number(status), `${title}. ${detail}`);
+                throw new ApplePayError(status, `${title}. ${detail}`);
             }
             return data;
         }
@@ -240,7 +260,7 @@ class ApplePay {
             if(!response.ok)
             {
                 const { status, title, detail } = data.errors[0];
-                throw new ApiError(Number(status), `${title}. ${detail}`);
+                throw new ApplePayError(status, `${title}. ${detail}`);
             }
             return data;
         }
@@ -282,7 +302,7 @@ class ApplePay {
             if(!response.ok)
             {
                 const { status, title, detail } = data.errors[0];
-                throw new ApiError(Number(status), `${title}. ${detail}`);
+                throw new ApplePayError(status, `${title}. ${detail}`);
             }
             return data;
         }
@@ -351,7 +371,7 @@ class ApplePay {
             if(!response.ok)
             {
                 const { status, title, detail } = data.errors[0];
-                throw new ApiError(Number(status), `${title}. ${detail}`);
+                throw new ApplePayError(status, `${title}. ${detail}`);
             }
             return data;
         }
@@ -385,7 +405,7 @@ class ApplePay {
             if(!territoriesResponse.ok)
             {
                 const { status, title, detail } = territoriesData.errors[0];
-                throw new ApiError(Number(status), `${title}. ${detail}`);               
+                throw new ApplePayError(status, `${title}. ${detail}`);             
             }
 
             // Get territory IDs
@@ -429,7 +449,7 @@ class ApplePay {
             if(!response.ok)
             {
                 const { status, title, detail } = data.errors[0];
-                throw new ApiError(Number(status), `${title}. ${detail}`);
+                throw new ApplePayError(status, `${title}. ${detail}`);
             }
             return data;
         }
@@ -463,7 +483,7 @@ class ApplePay {
             if(!response.ok)
             {
                 const { status, title, detail } = data.errors[0];
-                throw new ApiError(Number(status), `${title}. ${detail}`);
+                throw new ApplePayError(status, `${title}. ${detail}`);
             }
             return data;
         }
@@ -478,4 +498,4 @@ class ApplePay {
 // Object
 const applePay = new ApplePay();
 
-module.exports = applePay;
+module.exports = { ApplePayError, applePay };
