@@ -1,6 +1,7 @@
 const { readFileSync } = require("fs");
 const path = require("path");
 const jwt = require("jsonwebtoken");
+const { randomUUID } = require("crypto");
 
 // Apple pay service
 class ApplePay {
@@ -42,8 +43,8 @@ class ApplePay {
         }
     }
 
-    // Fetch in app products
-    async fetchInAppProducts()
+    // Generate app store bearer token
+    generateAppStoreBearerToken()
     {
         try
         {
@@ -53,6 +54,23 @@ class ApplePay {
 
             // Generate JWT
             const bearerToken = this.generateAppStoreConnectJWT(privateKey);
+            if(!bearerToken) throw new Error("Bearer token is missing");
+            return bearerToken;
+        }
+        catch(error)
+        {
+            console.log(`Failed to generate app store bearer token: ${error.message}`);
+            throw error;
+        }
+    }
+
+    // Fetch in app products
+    async fetchInAppProducts()
+    {
+        try
+        {
+            // Generate JWT
+            const bearerToken = this.generateAppStoreBearerToken();
             if(!bearerToken) throw new Error("Bearer token is missing");
 
             // Fetch
@@ -77,12 +95,8 @@ class ApplePay {
     {
         try
         {
-            // Get private key
-            const privateKey = this.getPrivateKey("AppStoreConnectPrivateKey.p8");
-            if(!privateKey) throw new Error("Failed to read apple certificate file");
-
             // Generate JWT
-            const bearerToken = this.generateAppStoreConnectJWT(privateKey);
+            const bearerToken = this.generateAppStoreBearerToken();
             if(!bearerToken) throw new Error("Bearer token is missing");
 
             // Create
@@ -133,12 +147,8 @@ class ApplePay {
     {
         try
         {
-            // Get private key
-            const privateKey = this.getPrivateKey("AppStoreConnectPrivateKey.p8");
-            if(!privateKey) throw new Error("Failed to read apple certificate file");
-
             // Generate JWT
-            const bearerToken = this.generateAppStoreConnectJWT(privateKey);
+            const bearerToken = this.generateAppStoreBearerToken();
             if(!bearerToken) throw new Error("Bearer token is missing");
 
             // Create
@@ -183,12 +193,8 @@ class ApplePay {
     {
         try
         {
-            // Get private key
-            const privateKey = this.getPrivateKey("AppStoreConnectPrivateKey.p8");
-            if(!privateKey) throw new Error("Failed to read apple certificate file");
-
             // Generate JWT
-            const bearerToken = this.generateAppStoreConnectJWT(privateKey);
+            const bearerToken = this.generateAppStoreBearerToken();
             if(!bearerToken) throw new Error("Bearer token is missing");
 
             // Create
@@ -229,6 +235,109 @@ class ApplePay {
         catch(error)
         {
             console.log(`Failed to create in-app product localization: ${error.message}`);
+            throw error;
+        }
+    }
+
+    // Fetch in app product price points
+    async fetchInAppProductPricePoints(productResourceId, territory = "USA")
+    {
+        try
+        {
+            // Generate JWT
+            const bearerToken = this.generateAppStoreBearerToken();
+            if(!bearerToken) throw new Error("Bearer token is missing");
+            console.log(bearerToken);
+
+            // Query parameters
+            const params = new URLSearchParams({
+                "filter[territory]": territory,
+                include: "territory",
+                limit: "100"
+            });
+
+            // Fetch
+            const response = await fetch(`https://api.appstoreconnect.apple.com/v2/inAppPurchases/${productResourceId}/pricePoints?${params}`, {
+                method: "GET",
+                headers: {
+                    Authorization: `Bearer ${bearerToken}`,
+                    Accept: "application/json"
+                }
+            });
+            const data = await response.json();
+
+            // Check
+            if(!response.ok) throw new Error(JSON.stringify(data));
+            return data;
+        }
+        catch(error)
+        {
+            console.log(`Failed to fetch in-app product price points: ${error.message}`);
+            throw error;
+        }
+    }
+
+    // Create in app product price schedule
+    async createInAppProductPriceSchedule(productResourceId, pricePointId)
+    {
+        try
+        {
+            // Generate JWT
+            const bearerToken = this.generateAppStoreBearerToken();
+            if(!bearerToken) throw new Error("Bearer token is missing");
+
+            // Local ID
+            const priceId = "${price1}";
+
+            // Create
+            const response = await fetch("https://api.appstoreconnect.apple.com/v1/inAppPurchasePriceSchedules", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${bearerToken}`,
+                    Accept: "application/json",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    data: {
+                        type: "inAppPurchasePriceSchedules",
+                        relationships: {
+                            inAppPurchase: {
+                                data: { type: "inAppPurchases", id: productResourceId }
+                            },
+                            baseTerritory: {
+                                data: { type: "territories", id: "USA" }
+                            },
+                            manualPrices: {
+                                data: [{ type: "inAppPurchasePrices", id: priceId }]
+                            }
+                        }
+                    },
+                    included: [
+                        {
+                            type: "inAppPurchasePrices",
+                            id: priceId,
+                            attributes: { startDate: null },
+                            relationships: {
+                                inAppPurchaseV2: {
+                                    data: { type: "inAppPurchases", id: productResourceId }
+                                },
+                                inAppPurchasePricePoint: {
+                                    data: { type: "inAppPurchasePricePoints", id: pricePointId }
+                                }
+                            }
+                        }
+                    ]
+                })
+            });
+            const data = await response.json();
+
+            // Check
+            if(!response.ok) throw new Error(JSON.stringify(data));
+            return data;
+        }
+        catch(error)
+        {
+            console.log(`Failed to create in-app product price schedule: ${error.message}`);
             throw error;
         }
     }
