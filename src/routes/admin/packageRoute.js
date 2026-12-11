@@ -3,13 +3,14 @@ const { adminAuthentication } = require("../../middlewares/adminAuth");
 const { expressRateLimit } = require("../../middlewares/rateLimit");
 const { createPackage, createProductLocalization, generateAppStoreBearerToken, 
 fetchAppStorePackages, fetchAppStorePricePoints, createAppStorePriceSchedule, 
-fetchCreditsAllowance, updateCreditsAllowance } = require("../../controllers/admin/packageController");
+createAppStoreProductAvailability, fetchAppStoreProductAvailability, fetchCreditsAllowance, 
+updateCreditsAllowance } = require("../../controllers/admin/packageController");
 
 // Router instance
 const packageRouter = Router();
 
 // Inject middleware
-// packageRouter.use(adminAuthentication);
+packageRouter.use(adminAuthentication);
 
 // Create / Fetch in-app product
 packageRouter.route("/appstore/products")
@@ -31,6 +32,11 @@ packageRouter.route("/appstore/products/:productResourceId/price-points")
 // Create price schedule
 packageRouter.route("/appstore/products/:productResourceId/price-schedule")
 .post(expressRateLimit({ maxRequests: 3, minutes: 1 }), createAppStorePriceSchedule);
+
+// Create / Fetch app store product availability
+packageRouter.route("/appstore/products/:productResourceId/availability")
+.post(expressRateLimit({ maxRequests: 3, minutes: 1 }), createAppStoreProductAvailability)
+.get(expressRateLimit({ maxRequests: 20, minutes: 1 }), fetchAppStoreProductAvailability);
 
 // Fetch credits allowance (Free regenerations)
 packageRouter.route("/credits").get(fetchCreditsAllowance);
