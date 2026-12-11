@@ -1,7 +1,7 @@
 const { readFileSync } = require("fs");
 const path = require("path");
 const jwt = require("jsonwebtoken");
-const { randomUUID } = require("crypto");
+const ApiError = require("../utils/ApiError");
 
 // Apple pay service
 class ApplePay {
@@ -132,7 +132,11 @@ class ApplePay {
             const data = await response.json();
 
             // Check
-            if(!response.ok) throw new Error(JSON.stringify(data));
+            if(!response.ok)
+            {
+                const { status, title, detail } = data.errors[0];
+                throw new ApiError(Number(status), `${title}. ${detail}`);
+            }
             return data;
         }
         catch(error)
@@ -178,7 +182,11 @@ class ApplePay {
             const data = await response.json();
 
             // Check
-            if(!response.ok) throw new Error(JSON.stringify(data));
+            if(!response.ok)
+            {
+                const { status, title, detail } = data.errors[0];
+                throw new ApiError(Number(status), `${title}. ${detail}`);
+            }
             return data;
         }
         catch(error)
@@ -229,7 +237,11 @@ class ApplePay {
             const data = await response.json();
 
             // Check
-            if(!response.ok) throw new Error(JSON.stringify(data));
+            if(!response.ok)
+            {
+                const { status, title, detail } = data.errors[0];
+                throw new ApiError(Number(status), `${title}. ${detail}`);
+            }
             return data;
         }
         catch(error)
@@ -267,7 +279,11 @@ class ApplePay {
             const data = await response.json();
 
             // Check
-            if(!response.ok) throw new Error(JSON.stringify(data));
+            if(!response.ok)
+            {
+                const { status, title, detail } = data.errors[0];
+                throw new ApiError(Number(status), `${title}. ${detail}`);
+            }
             return data;
         }
         catch(error)
@@ -332,12 +348,128 @@ class ApplePay {
             const data = await response.json();
 
             // Check
-            if(!response.ok) throw new Error(JSON.stringify(data));
+            if(!response.ok)
+            {
+                const { status, title, detail } = data.errors[0];
+                throw new ApiError(Number(status), `${title}. ${detail}`);
+            }
             return data;
         }
         catch(error)
         {
             console.log(`Failed to create in-app product price schedule: ${error.message}`);
+            throw error;
+        }
+    }
+
+    // Create in app product availability
+    async createInAppProductAvailability(productResourceId)
+    {
+        try
+        {
+            // Generate JWT
+            const bearerToken = this.generateAppStoreBearerToken();
+            if(!bearerToken) throw new Error("Bearer token is missing");
+
+            // Fetch all territories
+            const territoriesResponse = await fetch("https://api.appstoreconnect.apple.com/v1/territories?limit=200", {
+                method: "GET",
+                headers: {
+                    Authorization: `Bearer ${bearerToken}`,
+                    Accept: "application/json"
+                }
+            });
+            const territoriesData = await territoriesResponse.json();
+
+            // Check
+            if(!territoriesResponse.ok)
+            {
+                const { status, title, detail } = territoriesData.errors[0];
+                throw new ApiError(Number(status), `${title}. ${detail}`);               
+            }
+
+            // Get territory IDs
+            const territories = territoriesData.data.map((item) => ({
+                type: "territories",
+                id: item.id
+            }));
+            if(!territories.length) throw new Error("No territories found");
+
+            // Create availability
+            const response = await fetch("https://api.appstoreconnect.apple.com/v1/inAppPurchaseAvailabilities", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${bearerToken}`,
+                    Accept: "application/json",
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    data: {
+                        type: "inAppPurchaseAvailabilities",
+                        attributes: {
+                            availableInNewTerritories: true
+                        },
+                        relationships: {
+                            availableTerritories: {
+                                data: territories
+                            },
+                            inAppPurchase: {
+                                data: {
+                                    type: "inAppPurchases",
+                                    id: productResourceId
+                                }
+                            }
+                        }
+                    }
+                })
+            });
+            const data = await response.json();
+
+            // Check
+            if(!response.ok)
+            {
+                const { status, title, detail } = data.errors[0];
+                throw new ApiError(Number(status), `${title}. ${detail}`);
+            }
+            return data;
+        }
+        catch(error)
+        {
+            console.log(`Failed to create in-app product availability: ${error.message}`);
+            throw error;
+        }
+    }
+
+    // Fetch in app product availability
+    async fetchInAppProductAvailability(productResourceId)
+    {
+        try
+        {
+            // Generate JWT
+            const bearerToken = this.generateAppStoreBearerToken();
+            if(!bearerToken) throw new Error("Bearer token is missing");
+
+            // Fetch availability
+            const response = await fetch(`https://api.appstoreconnect.apple.com/v2/inAppPurchases/${productResourceId}/inAppPurchaseAvailability`, {
+                method: "GET",
+                headers: {
+                    Authorization: `Bearer ${bearerToken}`,
+                    Accept: "application/json"
+                }
+            });
+            const data = await response.json();
+
+            // Check
+            if(!response.ok)
+            {
+                const { status, title, detail } = data.errors[0];
+                throw new ApiError(Number(status), `${title}. ${detail}`);
+            }
+            return data;
+        }
+        catch(error)
+        {
+            console.log(`Failed to fetch in-app product availability: ${error.message}`);
             throw error;
         }
     }
