@@ -1,8 +1,9 @@
 const { Router } = require("express");
 const { adminAuthentication } = require("../../middlewares/adminAuth");
 const { expressRateLimit } = require("../../middlewares/rateLimit");
-const { createPackage, createProductLocalization, fetchAppStorePackages, fetchCreditsAllowance, 
-updateCreditsAllowance } = require("../../controllers/admin/packageController");
+const { createPackage, createProductLocalization, generateAppStoreBearerToken, 
+fetchAppStorePackages, fetchAppStorePricePoints, createAppStorePriceSchedule, 
+fetchCreditsAllowance, updateCreditsAllowance } = require("../../controllers/admin/packageController");
 
 // Router instance
 const packageRouter = Router();
@@ -18,6 +19,18 @@ packageRouter.route("/appstore/products")
 // Create product localization
 packageRouter.route("/appstore/products/localization")
 .post(expressRateLimit({ maxRequests: 3, minutes: 1 }), createProductLocalization);
+
+// Generate app-store connect bearer token
+packageRouter.route("/appstore/products/bearerToken")
+.post(expressRateLimit({ maxRequests: 3, minutes: 1 }), generateAppStoreBearerToken);
+
+// Fetch price points
+packageRouter.route("/appstore/products/:productResourceId/price-points")
+.get(expressRateLimit({ maxRequests: 20, minutes: 1 }), fetchAppStorePricePoints);
+
+// Create price schedule
+packageRouter.route("/appstore/products/:productResourceId/price-schedule")
+.post(expressRateLimit({ maxRequests: 3, minutes: 1 }), createAppStorePriceSchedule);
 
 // Fetch credits allowance (Free regenerations)
 packageRouter.route("/credits").get(fetchCreditsAllowance);

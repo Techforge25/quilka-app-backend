@@ -36,6 +36,23 @@ const createProductLocalization = asyncHandler(async (request, response) => {
     return response.status(201).json(new ApiResponse(201, localization, "Package localization has been created"));
 });
 
+// Generate app store bearer token
+const generateAppStoreBearerToken = asyncHandler(async (request, response) => {
+    // Get from cache
+    const key = `packages:apple-app-store:bearerToken`;
+    let bearerToken = await getCache(key);
+    if(!bearerToken)
+    {
+        // Get from app store connect API
+        bearerToken = applePay.generateAppStoreBearerToken();
+        if(!bearerToken) throw new ApiError(500, "Failed to generate app store bearer token");
+        await setCache(key, bearerToken, 5);
+    }
+
+    // Response
+    return response.status(201).json(new ApiResponse(201, bearerToken, "App store bearer token has been created"));
+});
+
 // Fetch app store packages
 const fetchAppStorePackages = asyncHandler(async (request, response) => {
     // Get from cache
@@ -54,6 +71,69 @@ const fetchAppStorePackages = asyncHandler(async (request, response) => {
 
     // Response
     return response.status(200).json(new ApiResponse(200, packages, "App store packages have been fetched"));
+});
+
+// Fetch price points
+const fetchAppStorePricePoints = asyncHandler(async (request, response) => {
+    const { productResourceId } = request.params;
+
+    // Get from cache
+    const key = `packages:apple-app-store:price-points:${productResourceId}`;
+    let pricePoints = await getCache(key);
+    if(!pricePoints)
+    {
+        // Get from app store connect
+        pricePoints = await applePay.fetchInAppProductPricePoints(productResourceId, "USA");
+        if(!pricePoints) throw new ApiError(404, "Price points not found");
+
+        // Get price points
+        pricePoints = pricePoints.data.map((item) => ({
+            id: item.id,
+            customerPrice: item.attributes.customerPrice,
+            proceeds: item.attributes.proceeds
+        }));
+        await setCache(key, pricePoints, -1);
+    }
+
+    // Response
+    return response.status(200).json(new ApiResponse(200, pricePoints, "App store price points have been fetched"));
+});
+
+// Create price schedule
+const createAppStorePriceSchedule = asyncHandler(async (request, response) => {
+    const { productResourceId } = request.params;
+    const { pricePointId } = request.body;
+
+    // Validate
+    if(!pricePointId) throw new ApiError(400, "Price point ID is required");
+
+    // Get from cache
+    const key = `packages:apple-app-store:price-points:${productResourceId}`;
+    let pricePoints = await getCache(key);
+    if(!pricePoints)
+    {
+        // Get from app store connect
+        pricePoints = await applePay.fetchInAppProductPricePoints(productResourceId, "USA");
+        if(!pricePoints) throw new ApiError(404, "Price points not found");
+
+        // Get price points
+        pricePoints = pricePoints.data.map((item) => ({
+            id: item.id,
+            customerPrice: item.attributes.customerPrice,
+            proceeds: item.attributes.proceeds
+        }));
+        await setCache(key, pricePoints, -1);
+    }
+
+    // Verify price point
+    const isValidPricePoint = pricePoints.some((item) => item.id === pricePointId);
+    if(!isValidPricePoint) throw new ApiError(400, "Invalid price point");
+
+    // Create price schedule
+    const priceSchedule = await applePay.createInAppProductPriceSchedule(productResourceId, pricePointId);
+
+    // Response
+    return response.status(201).json(new ApiResponse(201, priceSchedule, "App store price schedule has been created"));
 });
 
 // Fetch free credit allowance (Free regenerations)
@@ -94,5 +174,6 @@ const updateCreditsAllowance = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, { enable, credits }, "Credits allowance has been updated"));
 });
 
-module.exports = { createPackage, createProductLocalization, fetchAppStorePackages, fetchCreditsAllowance, 
-updateCreditsAllowance };
+module.exports = { createPackage, createProductLocalization, generateAppStoreBearerToken, 
+fetchAppStorePackages, fetchAppStorePricePoints, createAppStorePriceSchedule, 
+fetchCreditsAllowance, updateCreditsAllowance };
