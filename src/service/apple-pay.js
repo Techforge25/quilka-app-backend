@@ -42,11 +42,15 @@ class ApplePay {
         }
     };
 
-    // Sign apple app store connect jwt token
-    signAppStoreConnectJWT(privateKey) 
+    // Generate app store bearer token
+    generateAppStoreBearerToken()
     {
         try
         {
+            // Load private key from env
+            const privateKey = process.env.APPLE_ASC_PRIVATE_KEY;
+            if(!privateKey) throw new ApplePayError(500, "App store private key is missing");
+
             // Sign bearer token
             const bearerToken = jwt.sign({}, privateKey, {
                 algorithm: "ES256",
@@ -60,27 +64,6 @@ class ApplePay {
         catch(error)
         {
             console.log(`Failed to generate Apple App Store Connect JWT: ${error.message}`);
-        }
-    };
-
-    // Generate app store bearer token
-    generateAppStoreBearerToken()
-    {
-        try
-        {
-            // Get private key
-            const privateKey = this.getPrivateKey("AppStoreConnectPrivateKey.p8");
-            if(!privateKey) throw new Error("Failed to read apple certificate file");
-
-            // Generate JWT
-            const bearerToken = this.signAppStoreConnectJWT(privateKey);
-            if(!bearerToken) throw new Error("Bearer token is missing");
-            return bearerToken;
-        }
-        catch(error)
-        {
-            console.log(`Failed to generate app store bearer token: ${error.message}`);
-            throw error;
         }
     };
 
