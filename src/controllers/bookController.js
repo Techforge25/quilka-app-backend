@@ -11,9 +11,8 @@ const llm = require("../service/llmService");
 const { promptGuideForCoverImage, promptGuideForFrontImage } = require("../utils/promptGuide");
 const { uploadToCloudinary } = require("../utils/cloudinary");
 const Spread = require("../models/spreadModel");
-const Regeneration = require("../models/regenerationModel");
 const { customPromptValidatorForFrontAndCover } = require("../validators/illustrationValidator");
-const { getCache, setCache, deleteCacheByPattern, deleteMultiCaches } = require("../redis/redisHelpers");
+const { getCache, setCache, deleteMultiCaches } = require("../redis/redisHelpers");
 const { redis } = require("../redis/connection");
 const { markNotFoundCache } = require("../utils/markNotFoundCache");
 const { getNotFoundKey } = require("../utils/redisKeys");
@@ -33,7 +32,7 @@ const createBookInCustom = asyncHandler(async (request, response, next) => {
     // Validate spreads
     const user = await User.findById(userId).select("wallet");
     if(!user) throw new ApiError(404, "User not found");
-    if(user.wallet.spreads < spreads.length) throw new ApiError(403, "Insufficient spreads. Please purchase more to continue");
+    if(user.wallet.spreads < spreads.length) throw new ApiError(403, "You've reached your spreads limit. Please purchase more to continue");
 
     // Pass to AI
     if(mode === "AI") return next();
@@ -70,11 +69,18 @@ const createBookInCustom = asyncHandler(async (request, response, next) => {
         if(!book) throw new ApiError(500, "Failed to create book in Custom Mode");
         bookId = book._id;
 
+        // Deduct spreads
+        await User.updateOne(
+            { _id: userId }, 
+            { $inc: { "wallet.spreads": -Number(spreads.length) } },
+            { session: dbSession }
+        );
+
         // Map Book ID
         const spreadConfig = spreads.map((spread) => ({ ...spread, bookId }));
 
         // Create spreads
-        await Spread.insertMany(spreadConfig, { session: dbSession });        
+        await Spread.insertMany(spreadConfig, { session: dbSession });
 
         // Commit transaction
         await dbSession.commitTransaction();
@@ -134,6 +140,13 @@ const createBookInAI = asyncHandler(async (request, response) => {
         }], { session: dbSession });
         if(!book) throw new ApiError(500, "Failed to create book in AI Mode");
         bookId = book._id;
+
+        // Deduct spreads
+        await User.updateOne(
+            { _id: userId }, 
+            { $inc: { "wallet.spreads": -Number(spreads.length) } },
+            { session: dbSession }
+        );
 
         // Map Book ID
         const spreadConfig = spreads.map((spread) => ({ ...spread, bookId }));
@@ -565,10 +578,10 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
     const { bookId } = request.params;    
     const { book, storyContent, previousReferenceImages } = request.payload;
 
-    // Find regenerations
-    const regeneration = await Regeneration.findOne({ userId, bookId });
-    if(!regeneration) throw new ApiError(404, "Regenerations not found for this book");
-    if(regeneration.limit <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
+    // Validate regenerations
+    const user = await User.findById(userId).select("-_id wallet");
+    if(!user) throw new ApiError(404, "User not found");
+    if(!user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
 
     // Prompt for front image
     const frontPrompt = promptGuideForFrontImage({
@@ -623,9 +636,11 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
     {
         dbSession.startTransaction();
         await book.save({ session: dbSession });
-        await Regeneration.updateOne(
-            { userId, bookId, limit: { $gt: 0 } },
-            { $inc: { limit: -1, used: 1 } },
+
+        // Deduct regenerations
+        await User.updateOne(
+            { _id: userId }, 
+            { $inc: { "wallet.regenerations": -1 } },
             { session: dbSession }
         );
 
@@ -764,10 +779,10 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
     const { bookId } = request.params;
     const { type, customPrompt, referenceImageURL, previousReferenceImages, book } = request.payload;
 
-    // Find regenerations
-    const regeneration = await Regeneration.findOne({ userId, bookId });
-    if(!regeneration) throw new ApiError(404, "Regenerations not found for this book");
-    if(regeneration.limit <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
+    // Validate regenerations
+    const user = await User.findById(userId).select("-_id wallet");
+    if(!user) throw new ApiError(404, "User not found");
+    if(!user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
 
     // Dynamic prompt
     let dynamicPrompt = null;
@@ -828,9 +843,11 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
     {
         dbSession.startTransaction();
         await book.save({ session: dbSession });
-        await Regeneration.updateOne(
-            { userId, bookId, limit: { $gt: 0 } },
-            { $inc: { limit: -1, used: 1 } },
+
+        // Deduct regenerations
+        await User.updateOne(
+            { _id: userId },
+            { $inc: { "wallet.regenerations": -1 } },
             { session: dbSession }
         );
 
