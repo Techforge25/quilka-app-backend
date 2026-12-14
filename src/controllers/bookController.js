@@ -20,6 +20,7 @@ const { getNotFoundKey } = require("../utils/redisKeys");
 const { saveTokenConsumption } = require("../utils/saveTokenConsumption");
 const { computeImageGenerationCost } = require("../utils/costComputation");
 const generateQRCode = require("../utils/generateQRCode");
+const User = require("../models/userModel");
 
 // Create book in custom
 const createBookInCustom = asyncHandler(async (request, response, next) => {
@@ -28,6 +29,11 @@ const createBookInCustom = asyncHandler(async (request, response, next) => {
     // Get validated payload
     const { mode, title, authorName, spreadsCount, ageGroup, bookSize, spreadSize, 
     textStyle, illustrationStyle, language, spreads } = validatePayload(createBookValidator, request.body) || {};
+
+    // Validate spreads
+    const user = await User.findById(userId).select("wallet");
+    if(!user) throw new ApiError(404, "User not found");
+    if(user.wallet.spreads < spreads.length) throw new ApiError(403, "Insufficient spreads. Please purchase more to continue");
 
     // Pass to AI
     if(mode === "AI") return next();
@@ -96,7 +102,7 @@ const createBookInAI = asyncHandler(async (request, response) => {
 
     // Get validated payload
     const { mode, title, authorName, prompt, spreadsCount, ageGroup, bookSize, spreadSize, 
-    textStyle, illustrationStyle, language, spreads } = validatePayload(createBookValidator, request.body) || {};
+    textStyle, illustrationStyle, language, spreads } = validatePayload(createBookValidator, request.body) || {};   
 
     // Validate spreads config (Content must be empty)
     spreads.forEach((spread, index) => {
