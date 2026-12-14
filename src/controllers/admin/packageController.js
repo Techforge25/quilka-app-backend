@@ -7,6 +7,7 @@ const FreeCredit = require("../../models/freeCreditModel");
 const { createPackageValidator, updateCreditsAllowanceValidator } = require("../../validators/packageValidator");
 const { isValidObjectId } = require("mongoose");
 const { applePay } = require("../../service/apple-pay");
+const Package = require("../../models/packageModel");
 
 // Create package
 const createPackage = asyncHandler(async (request, response) => {
@@ -16,9 +17,13 @@ const createPackage = asyncHandler(async (request, response) => {
     // Prepare dynamic Product ID
     const productId = `com.quilkastories.app.${type}.${quantity}`;
 
-    // Create
+    // Save in db
+    const package = await Package.create({ productId, name, type, quantity });
+    if(!package) throw new ApiError(500, "Failed to save package in DB");
+
+    // Create in app-store
     const packageData = await applePay.createInAppProduct(name, productId, reviewNote);
-    await deleteCacheByPattern(`packages:apple-app-store:spreads*`);
+    await deleteCacheByPattern(`packages:apple-app-store*`);
 
     // Response
     return response.status(201).json(new ApiResponse(201, packageData, "Package has been created"));
