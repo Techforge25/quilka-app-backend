@@ -121,7 +121,7 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
     // Validate regenerations
     const user = await User.findById(userId).select("-_id wallet");
     if(!user) throw new ApiError(404, "User not found");
-    if(!user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
+    if(user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
 
     // Extract total story characters limit
     const totalStoryCharactersLimit = spreads.reduce((acc, spread) => acc + spread.characterLimit, 0);
@@ -327,7 +327,7 @@ const refineStoryWithAI = asyncHandler(async (request, response) => {
     // Validate regenerations
     const user = await User.findById(userId).select("-_id wallet");
     if(!user) throw new ApiError(404, "User not found");
-    if(!user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
+    if(user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
 
     // Get dynamic prompt for custom story refinement
     const dynamicPrompt = promptGuideForCustomStoryRefinement({ 
