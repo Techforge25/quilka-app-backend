@@ -42,8 +42,8 @@ class ApplePay {
         }
     };
 
-    // Generate apple app store connect jwt
-    generateAppStoreConnectJWT(privateKey) 
+    // Sign apple app store connect jwt token
+    signAppStoreConnectJWT(privateKey) 
     {
         try
         {
@@ -61,7 +61,7 @@ class ApplePay {
         {
             console.log(`Failed to generate Apple App Store Connect JWT: ${error.message}`);
         }
-    }
+    };
 
     // Generate app store bearer token
     generateAppStoreBearerToken()
@@ -73,7 +73,7 @@ class ApplePay {
             if(!privateKey) throw new Error("Failed to read apple certificate file");
 
             // Generate JWT
-            const bearerToken = this.generateAppStoreConnectJWT(privateKey);
+            const bearerToken = this.signAppStoreConnectJWT(privateKey);
             if(!bearerToken) throw new Error("Bearer token is missing");
             return bearerToken;
         }
@@ -82,7 +82,7 @@ class ApplePay {
             console.log(`Failed to generate app store bearer token: ${error.message}`);
             throw error;
         }
-    }
+    };
 
     // Fetch in app products
     async fetchInAppProducts()
@@ -108,7 +108,7 @@ class ApplePay {
             console.log(`Failed to fetch in-app products: ${error.message}`);
             throw error;
         }
-    }
+    };
 
     // Create in app product
     async createInAppProduct(name, productId, reviewNote)
@@ -164,7 +164,7 @@ class ApplePay {
             console.log(`Failed to create in-app product: ${error.message}`);
             throw error;
         }
-    }
+    };
 
     // Create in app product version
     async createInAppProductVersion(productResourceId)
@@ -214,7 +214,7 @@ class ApplePay {
             console.log(`Failed to create in-app product version: ${error.message}`);
             throw error;
         }
-    }
+    };
 
     // Create in app product localization
     async createInAppProductLocalization(versionId, name, description, locale = "en-US")
@@ -269,7 +269,7 @@ class ApplePay {
             console.log(`Failed to create in-app product localization: ${error.message}`);
             throw error;
         }
-    }
+    };
 
     // Fetch in app product price points
     async fetchInAppProductPricePoints(productResourceId, territory = "USA")
@@ -279,7 +279,6 @@ class ApplePay {
             // Generate JWT
             const bearerToken = this.generateAppStoreBearerToken();
             if(!bearerToken) throw new Error("Bearer token is missing");
-            console.log(bearerToken);
 
             // Query parameters
             const params = new URLSearchParams({
@@ -311,7 +310,7 @@ class ApplePay {
             console.log(`Failed to fetch in-app product price points: ${error.message}`);
             throw error;
         }
-    }
+    };
 
     // Create in app product price schedule
     async createInAppProductPriceSchedule(productResourceId, pricePointId)
@@ -380,7 +379,7 @@ class ApplePay {
             console.log(`Failed to create in-app product price schedule: ${error.message}`);
             throw error;
         }
-    }
+    };
 
     // Create in app product availability
     async createInAppProductAvailability(productResourceId)
@@ -458,7 +457,7 @@ class ApplePay {
             console.log(`Failed to create in-app product availability: ${error.message}`);
             throw error;
         }
-    }
+    };
 
     // Fetch in app product availability
     async fetchInAppProductAvailability(productResourceId)
@@ -492,7 +491,7 @@ class ApplePay {
             console.log(`Failed to fetch in-app product availability: ${error.message}`);
             throw error;
         }
-    }
+    };
 }
 
 // Object
