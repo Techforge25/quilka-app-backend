@@ -3,16 +3,17 @@ const ApiError = require("../utils/ApiError");
 const { MongooseError } = require("mongoose");
 const { ApiError: GeminiApiError } = require("@google/genai");
 const { MulterError } = require("multer");
+const { ApplePayError } = require("../service/apple-pay");
 
 const errorHandler = (error, request, response, next) => {
     // API Error
     if(error instanceof ApiError)
     {
         // Extract metadata
-        const statusCode = error.statusCode || 500;
-        const message = error.message || "Internal Server Error";
-        const data = error.data || null;
-        const success = error.success || false;
+        const statusCode = error.statusCode;
+        const message = error.message;
+        const data = error.data;
+        const success = error.success;
         const stack = isLocal ? error.stack || "No stack trace found" : undefined
 
         // Response
@@ -67,6 +68,21 @@ const errorHandler = (error, request, response, next) => {
             stack: isLocal ? error.stack || "No stack trace found" : undefined
         });         
     }
+
+    // Apple Pay Error
+    if(error instanceof ApplePayError)
+    {
+        // Extract metadata
+        const statusCode = error.statusCode;
+        const message = error.message;
+        const data = error.data;
+        const success = error.success;
+        const stack = isLocal ? error.stack || "No stack trace found" : undefined
+
+        // Response
+        return response.status(statusCode)
+        .json({ statusCode, message, data, success, stack });
+    }    
 
     // Fallback response for unexpected errors
     return response.status(500).json({ 
