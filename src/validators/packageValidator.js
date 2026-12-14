@@ -1,5 +1,13 @@
 const joi = require("joi");
 
+// Create package validator
+const createPackageValidator = joi.object({
+    name: joi.string().trim().required().min(3).max(200).label("Package name"),
+    type: joi.string().trim().required().valid("spreads", "regenerations").label("Package type"),
+    quantity: joi.number().integer().required().min(1).positive().label("Package quantity"),
+    reviewNote: joi.string().trim().optional().allow(null, "").max(5000).label("Review note")
+});
+
 // Update credits allowance validator
 const updateCreditsAllowanceValidator = joi.object({
     enable: joi.boolean().default(true).label("Enable credits allowance"),
@@ -10,4 +18,4 @@ const updateCreditsAllowanceValidator = joi.object({
     }),
 });
 
-module.exports = { updateCreditsAllowanceValidator };
+module.exports = { createPackageValidator, updateCreditsAllowanceValidator };
