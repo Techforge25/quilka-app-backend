@@ -10,7 +10,6 @@ const { promptGuideForTextGeneration, promptGuideForTextRegeneration,
 promptGuideForCustomStoryRefinement } = require("../utils/promptGuide");
 const llm = require("../service/llmService");
 const { allowedTextSizes, consumptionType } = require("../constants");
-const Regeneration = require("../models/regenerationModel");
 const { startSession } = require("mongoose");
 const { customStoryRefinementValidator, updateStoryValidator, newStoryValidator } = require("../validators/storyValidator");
 const Spread = require("../models/spreadModel");
@@ -20,6 +19,7 @@ const { getNotFoundKey } = require("../utils/redisKeys");
 const { markNotFoundCache } = require("../utils/markNotFoundCache");
 const { saveTokenConsumption } = require("../utils/saveTokenConsumption");
 const { computeTextGenerationCost } = require("../utils/costComputation");
+const User = require("../models/userModel");
 
 // Generate story with AI
 const generateStoryTextWithAI = asyncHandler(async (request, response, next) => {
@@ -118,12 +118,10 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
     const { bookId } = request.params;
     const { book, spreads } = request.payload;
 
-    // Find regenerations
-    const regeneration = await Regeneration.findOne({ userId, bookId });
-
-    // Validate
-    if(!regeneration) throw new ApiError(404, "Regenerations not found for this book");
-    if(regeneration.limit <= 0) throw new ApiError(403, "You've reached your story regeneration limit. Please purchase more to continue");
+    // Validate regenerations
+    const user = await User.findById(userId).select("-_id wallet");
+    if(!user) throw new ApiError(404, "User not found");
+    if(!user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
 
     // Extract total story characters limit
     const totalStoryCharactersLimit = spreads.reduce((acc, spread) => acc + spread.characterLimit, 0);
@@ -180,10 +178,10 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
         // Save generated content to spreads
         await Spread.bulkWrite(bulkOperations, { session: dbSession });      
 
-        // Update regeneration limit
-        await Regeneration.updateOne(
-            { userId, bookId, limit: { $gt: 0 } },
-            { $inc: { limit: -1, used: 1 } },
+        // Deduct regeneration
+        await User.updateOne(
+            { _id: userId }, 
+            { $inc: { "wallet.regenerations": -1 } },
             { session: dbSession }
         );
         
@@ -205,7 +203,7 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
 
     // Payload
     const payload = {
-        regenerations: regeneration.limit -1,
+        regenerations: user.wallet.regenerations -1,
         bookId: book._id,
         spreads: spreads.map((spread, index) => ({ spreadId: spread._id, content: spreadContents[index] }))
     };
@@ -315,10 +313,9 @@ const refineStoryWithAI = asyncHandler(async (request, response) => {
     const { instruction } = validatePayload(customStoryRefinementValidator, request.body) || {};
 
     // Find book, spreads and regeneration
-    const [book, spreads, regeneration] = await Promise.all([
+    const [book, spreads] = await Promise.all([
         Book.findById(bookId),
         Spread.find({ bookId }).select("content characterLimit").sort({ _id: 1 }),
-        Regeneration.findOne({ userId, bookId })
     ]);
 
     // Validate book
@@ -327,9 +324,10 @@ const refineStoryWithAI = asyncHandler(async (request, response) => {
     if(book.status !== "draft") throw new ApiError(403, "You cannot refine story content while the book is not in draft state");
     if(book.draftStage !== 1) throw new ApiError(403, "You cannot refine story content while the book is not in draft stage 1");
 
-    // Validate regeneration
-    if(!regeneration) throw new ApiError(404, "Regenerations not found for this book");
-    if(regeneration.limit <= 0) throw new ApiError(403, "You've reached your story regeneration limit. Please purchase more to continue");
+    // Validate regenerations
+    const user = await User.findById(userId).select("-_id wallet");
+    if(!user) throw new ApiError(404, "User not found");
+    if(!user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
 
     // Get dynamic prompt for custom story refinement
     const dynamicPrompt = promptGuideForCustomStoryRefinement({ 
@@ -364,10 +362,11 @@ const refineStoryWithAI = asyncHandler(async (request, response) => {
         if(content.length > spreads[index].characterLimit) throw new ApiError(400, `Character limit exceeded for Spread ${spreadNo}`);
     });
 
-    // Update regeneration limit
-    await Regeneration.updateOne(
-        { userId, bookId, limit: { $gt: 0 } },
-        { $inc: { limit: -1, used: 1 } },
+    // Deduct regenerations
+    await User.updateOne(
+        { _id: userId }, 
+        { $inc: { "wallet.regenerations": -1 } },
+        { session: dbSession }
     );
 
     // Delete cache
