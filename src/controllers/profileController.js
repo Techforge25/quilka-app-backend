@@ -28,6 +28,25 @@ const viewPersonalInfo = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, user, "Personal info has been fetched"));
 });
 
+// Fetch my credits
+const fetchMyCredits = asyncHandler(async (request, response) => {
+    const userId = request.user._id;
+
+    // Get from cache
+    const key = `users:${userId}:credits`;
+    let credits = await getCache(key);
+    if(!credits)
+    {
+        // Get from DB
+        credits = await User.findById(userId).select("-_id wallet");
+        if(!credits) throw new ApiError(404, "Credits not found");
+        await setCache(key, credits, 30);
+    }
+
+    // Response
+    return response.status(200).json(new ApiResponse(200, credits, "Credits have been fetched"));
+});
+
 // Update personal info
 const updateInfo = asyncHandler(async (request, response) => {
     const userId = request.user._id;
@@ -141,5 +160,5 @@ const confirmDeleteAccount = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, null, "Your account has been suspended and is scheduled for permanent deletion in 30 days"));
 });
 
-module.exports = { viewPersonalInfo, updateInfo, updatePassword, sendSupportEmail, 
-deleteAccount, confirmDeleteAccount };
+module.exports = { viewPersonalInfo, fetchMyCredits, updateInfo, updatePassword, 
+sendSupportEmail, deleteAccount, confirmDeleteAccount };
