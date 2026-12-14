@@ -581,7 +581,7 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
     // Validate regenerations
     const user = await User.findById(userId).select("-_id wallet");
     if(!user) throw new ApiError(404, "User not found");
-    if(!user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
+    if(user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
 
     // Prompt for front image
     const frontPrompt = promptGuideForFrontImage({
@@ -782,7 +782,7 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
     // Validate regenerations
     const user = await User.findById(userId).select("-_id wallet");
     if(!user) throw new ApiError(404, "User not found");
-    if(!user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
+    if(user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
 
     // Dynamic prompt
     let dynamicPrompt = null;
