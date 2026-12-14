@@ -374,7 +374,7 @@ const refineStoryWithAI = asyncHandler(async (request, response) => {
 
     // Payload
     const payload = {
-        regenerations: regeneration.limit - 1, 
+        regenerations: user.wallet.regenerations - 1,
         originalVersion: spreads.map(spread => spread.content.trim()).join(" "),
         newVersion: aiContent.split("spread break").join(" "),
         spreads: aiContent.split("spread break").map((c, index) => ({ spreadId: spreads[index]._id, spreadContent: c  }))
