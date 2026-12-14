@@ -3,11 +3,13 @@ const aggregatePaginate = require("mongoose-aggregate-paginate-v2")
 
 // Schema
 const packageSchema = new Schema({
-    name: { type: String, trim: true, required: true, unique: [true, "Package with this name already exists"] },
-    credits: { type: Number, required: true },
-    price: { type: Number, required: true },
-    description: { type: String, trim: true },
-    extras: { type: String, trim: true, default: null }
+    // Metadata
+    productId: { type: String, trim: true, required: true, unique: [true, `This package is already exists with same configuration`] },
+    name: { type: String, trim: true, required: true, unique: [true, "Package with this name already exists"] }, // com.quilkastories.app.spreads.10
+
+    // Type & quantity
+    type: { type: String, trim: true, required: true, enum: ["spreads", "regenerations"] },
+    quantity: { type: Number, required: true },
 }, { timestamps: true });
 
 // Add pagination plugin
