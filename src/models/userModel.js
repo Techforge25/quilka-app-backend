@@ -33,6 +33,12 @@ const userSchema = new Schema({
     },
     role: { type: String, trim: true, enum: ["user"], default: "user" },
 
+    // Wallet
+    wallet: {
+        spreads: { type: Number, defalut: 0 },
+        regenerations: { type: Number, default: 0 }
+    },
+
     // Social account flags
     googleAccount: { type: Boolean, default: false },
     appleAccount: { type: Boolean, default: false },
