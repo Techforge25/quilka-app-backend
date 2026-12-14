@@ -1,6 +1,6 @@
 const { Router } = require("express");
 const { authentication } = require("../middlewares/auth");
-const { viewPersonalInfo, updateInfo, updatePassword, 
+const { viewPersonalInfo, fetchMyCredits, updateInfo, updatePassword, 
 sendSupportEmail, deleteAccount, confirmDeleteAccount } = require("../controllers/profileController");
 const { expressRateLimit } = require("../middlewares/rateLimit");
 const upload = require("../utils/multer");
@@ -15,6 +15,9 @@ profileRouter.use(authentication);
 profileRouter.route("/info")
 .get(viewPersonalInfo)
 .patch(expressRateLimit({ maxRequests: 5, minutes: 1 }), updateInfo);
+
+// Fetch my credits
+profileRouter.route("/credits").get(fetchMyCredits);
 
 // Update password
 profileRouter.route("/password").patch(expressRateLimit({ maxRequests: 3, minutes: 1 }), updatePassword);
