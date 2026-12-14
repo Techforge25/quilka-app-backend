@@ -4,14 +4,17 @@ const asyncHandler = require("../../utils/asyncHandler");
 const validatePayload = require("../../utils/validatePayload");
 const { getCache, setCache, deleteCacheByPattern } = require("../../redis/redisHelpers");
 const FreeCredit = require("../../models/freeCreditModel");
-const { updateCreditsAllowanceValidator } = require("../../validators/packageValidator");
+const { createPackageValidator, updateCreditsAllowanceValidator } = require("../../validators/packageValidator");
 const { isValidObjectId } = require("mongoose");
 const { applePay } = require("../../service/apple-pay");
 
 // Create package
 const createPackage = asyncHandler(async (request, response) => {
     // Get payload
-    const { name, productId, reviewNote } = request.body;
+    const { name, type, quantity, reviewNote } = validatePayload(createPackageValidator, request.body) || {};
+
+    // Prepare dynamic Product ID
+    const productId = `com.quilkastories.app.${type}.${quantity}`;
 
     // Create
     const packageData = await applePay.createInAppProduct(name, productId, reviewNote);
