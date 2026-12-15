@@ -363,11 +363,7 @@ const refineStoryWithAI = asyncHandler(async (request, response) => {
     });
 
     // Deduct regenerations
-    await User.updateOne(
-        { _id: userId }, 
-        { $inc: { "wallet.regenerations": -1 } },
-        { session: dbSession }
-    );
+    await User.updateOne({ _id: userId }, { $inc: { "wallet.regenerations": -1 } });
 
     // Delete cache
     await deleteMultiCaches(`books:${bookId}*`, `books:${userId}*`, `users:${userId}*`);
