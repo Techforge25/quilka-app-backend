@@ -388,18 +388,18 @@ const viewBookContent = asyncHandler(async (request, response) => {
                 }
             },
 
-            // Lookup regenerations
+            // Lookup user
             {
                 $lookup: {
-                    from: "regenerations",
-                    localField: "_id",
-                    foreignField: "bookId",
-                    as: "regeneration"
+                    from: "users",
+                    localField: "userId",
+                    foreignField: "_id",
+                    as: "user"
                 }
             },
             
             // Unwind
-            { $unwind: { path: "$regeneration", preserveNullAndEmptyArrays: true } },
+            { $unwind: { path: "$user", preserveNullAndEmptyArrays: true } },
 
             // Add fields to calculate total story characters & illustration
             {
@@ -411,7 +411,7 @@ const viewBookContent = asyncHandler(async (request, response) => {
                         spreads: "$spreadsCount",
                         pages: { $multiply: ["$spreadsCount", 2] },
                     },
-                    regenerations: "$regeneration.limit"
+                    regenerations: "$user.wallet.regenerations"
                 }
             },
 
@@ -659,7 +659,7 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
 
     // Payload
     const payload = {
-        regenerations: regeneration.limit -1,
+        regenerations: user.wallet.regenerations -1,
         frontUrl,
         coverUrl
     };
@@ -825,7 +825,7 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
     if(!uploadResult) throw new ApiError(500, "Failed to upload image to cloudinary");
 
     // Set dynamic keys for json payload
-    const payload = { regenerations: regeneration.limit -1 };
+    const payload = { regenerations: user.wallet.regenerations -1 };
     if(type === "front")
     {
         payload.frontUrl = uploadResult.secure_url;
