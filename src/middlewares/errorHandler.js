@@ -4,8 +4,21 @@ const { MongooseError } = require("mongoose");
 const { ApiError: GeminiApiError } = require("@google/genai");
 const { MulterError } = require("multer");
 const { ApplePayError } = require("../service/apple-pay");
+const { captureErrorInfo } = require("../utils/errorMonitoring");
+const DeviceDetector = require('node-device-detector').default;
 
-const errorHandler = (error, request, response, next) => {
+// Detector instance
+const deviceDetector = new DeviceDetector();
+
+const errorHandler = async (error, request, response, next) => {
+    // Get request metadata
+    const ip = request.headers['x-forwarded-for'] || request.ip;
+    const userAgent = request.headers['user-agent'] || "";
+    const detect = deviceDetector.detect(userAgent);
+
+    // Capture device details
+    const device = `OS: ${detect.os}. Client: ${detect.client}. Device: ${detect.device}.`;
+
     // API Error
     if(error instanceof ApiError)
     {
@@ -14,7 +27,10 @@ const errorHandler = (error, request, response, next) => {
         const message = error.message;
         const data = error.data;
         const success = error.success;
-        const stack = isLocal ? error.stack || "No stack trace found" : undefined
+        const stack = isLocal ? error.stack || "No stack trace found" : undefined;
+
+        // Capture error
+        await captureErrorInfo(statusCode, message, ip, device);
 
         // Response
         return response.status(statusCode)
@@ -24,6 +40,9 @@ const errorHandler = (error, request, response, next) => {
     // Mongoose Error
     if(error instanceof MongooseError)
     {
+        // Capture error
+        await captureErrorInfo(400, error.message, ip, device);
+
         return response.status(400).json({ 
             statusCode: 400, 
             message: error.message, 
@@ -43,6 +62,9 @@ const errorHandler = (error, request, response, next) => {
         // Hide billing error explicitly
         if(code === 402)
         {
+            // Capture error
+            await captureErrorInfo(503, message, ip, device);
+
             return response.status(503).json({ 
                 statusCode: 503, 
                 message: "Our service is currently under maintenance. Please try again later.",
@@ -52,14 +74,20 @@ const errorHandler = (error, request, response, next) => {
         }
         else
         {
+            // Capture error
+            await captureErrorInfo(code, message, ip, device);
+
             // Fallback response for Gemini Error
-            return response.status(code).json({ statusCode: code, message, data: null, status, success: false });            
+            return response.status(code).json({ statusCode: code, data: null, message, status, success: false });            
         }
     }
 
     // Multer Error
     if(error instanceof MulterError)
     {
+        // Capture error
+        await captureErrorInfo(400, error.message, ip, device);
+
         return response.status(400).json({ 
             statusCode: 400, 
             message: error.message, 
@@ -77,12 +105,18 @@ const errorHandler = (error, request, response, next) => {
         const message = error.message;
         const data = error.data;
         const success = error.success;
-        const stack = isLocal ? error.stack || "No stack trace found" : undefined
+        const stack = isLocal ? error.stack || "No stack trace found" : undefined;
+
+        // Capture error
+        await captureErrorInfo(statusCode, message, ip, device);
 
         // Response
         return response.status(statusCode)
         .json({ statusCode, message, data, success, stack });
-    }    
+    }
+
+    // Capture error
+    await captureErrorInfo(500, error.message || "Something went wrong!", ip, device);
 
     // Fallback response for unexpected errors
     return response.status(500).json({ 
