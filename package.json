@@ -36,6 +36,7 @@
     "mongoose-aggregate-paginate-v2": "^1.1.4",
     "multer": "^2.4.0",
     "node-cron": "^4.6.0",
+    "node-device-detector": "^2.2.9",
     "nodemailer": "^7.0.12",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
