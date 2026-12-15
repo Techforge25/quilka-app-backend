@@ -3,6 +3,8 @@ const ApiResponse = require("../utils/ApiResponse");
 const Package = require("../models/packageModel");
 const { emptyList } = require("../constants");
 const { getCache, setCache } = require("../redis/redisHelpers");
+const { applePay } = require("../service/apple-pay");
+const ApiError = require("../utils/ApiError");
 
 // Fetch packages
 const fetchPackages = asyncHandler(async (request, response) => {
@@ -39,4 +41,24 @@ const fetchPackages = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, packages, "Packages have been fetched"));
 });
 
-module.exports = { fetchPackages };
+// Fetch app store packages
+const fetchAppStorePackages = asyncHandler(async (request, response) => {
+    // Get from cache
+    const key = `packages:apple-app-store:spreads`;
+    let packages = await getCache(key);
+    if(!packages)
+    {
+        // Get from app store connect
+        packages = await applePay.fetchInAppProducts();
+        if(!packages || !Array.isArray(packages.data)) throw new ApiError(400, "Packages not found");
+
+        // Extract product IDs
+        packages = packages.data.map(package => package.attributes?.productId);
+        await setCache(key, packages, -1);
+    }
+
+    // Response
+    return response.status(200).json(new ApiResponse(200, packages, "App store packages have been fetched"));
+});
+
+module.exports = { fetchPackages, fetchAppStorePackages };
