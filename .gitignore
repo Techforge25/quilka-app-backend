@@ -85,8 +85,7 @@ web_modules/
 .env*
 
 # certificates
-
-certificates/
+# certificates/
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
