@@ -10,7 +10,7 @@ const revenueGenerationSchema = new Schema({
     // Payment info
     revenue: { type: Number, required: true },
     paymentGateway: { type: String, trim: true, enum: ["Apple Pay", "Google Pay"],  required: true },
-    transactionId: { type: String, trim: true, required: true },
+    transactionId: { type: String, trim: true, required: true, unique: true },
     status: { type: String, trim: true, enum: ["pending", "paid", "failed", "refunded"], default: "pending" }
 }, { timestamps: true });
 
