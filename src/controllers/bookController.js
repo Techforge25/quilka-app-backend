@@ -65,6 +65,8 @@ const createBookInCustom = asyncHandler(async (request, response, next) => {
             textStyle,
             illustrationStyle,
             language,
+            status: "draft",
+            draftStage: 1
         }], { session: dbSession });
         if(!book) throw new ApiError(500, "Failed to create book in Custom Mode");
         bookId = book._id;
@@ -136,7 +138,9 @@ const createBookInAI = asyncHandler(async (request, response) => {
             spreadSize,
             textStyle,
             illustrationStyle,
-            language
+            language,
+            status: "draft",
+            draftStage: 1
         }], { session: dbSession });
         if(!book) throw new ApiError(500, "Failed to create book in AI Mode");
         bookId = book._id;
