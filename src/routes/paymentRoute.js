@@ -1,6 +1,6 @@
 const { Router } = require("express");
 const { authentication } = require("../middlewares/auth");
-const { payForBook, payForRegeneration, applePayVerification } = require("../controllers/paymentController");
+const { payForBook, payForRegeneration, validateApplePayVerification, applePayVerification } = require("../controllers/paymentController");
 
 // Router instance
 const paymentRouter = Router();
@@ -12,6 +12,6 @@ paymentRouter.route("/book/:bookId").post(authentication, payForBook);
 paymentRouter.route("/book/:bookId/regeneration").post(authentication, payForRegeneration);
 
 // Apple pay verification
-paymentRouter.route("/apple/verify").post(authentication, applePayVerification);
+paymentRouter.route("/apple/verify").post(authentication, validateApplePayVerification, applePayVerification);
 
 module.exports = paymentRouter;

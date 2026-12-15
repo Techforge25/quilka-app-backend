@@ -158,8 +158,8 @@ const payForRegeneration = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, null, "Payment has been completed"));
 });
 
-// Apple pay verification
-const applePayVerification = asyncHandler(async (request, response) => {
+// Validate apple pay verification
+const validateApplePayVerification = asyncHandler(async (request, response, next) => {
     const userId = request.user._id;
     
     // Validate
@@ -200,10 +200,19 @@ const applePayVerification = asyncHandler(async (request, response) => {
     // Price (Apple returns milliunits)
     const price = (transaction.price / 1000).toFixed(3);
 
+    // Pass to next controller
+    request.payload = { userId, transaction, package, totalQuantity, walletField, price };
+    return next();
+});
+
+// Apple pay verification
+const applePayVerification = asyncHandler(async (request, response) => {
+    // Get payload
+    const { userId, transaction, package, totalQuantity, walletField, price } = request.payload;
+
     // Database transaction
     const dbSession = await startSession();
-
-    try 
+    try
     {
         await dbSession.withTransaction(async () => {
             // Save IAP transaction
@@ -267,4 +276,4 @@ const applePayVerification = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, payload, "Purchase verified and wallet updated successfully"));
 });
 
-module.exports = { payForBook, payForRegeneration, applePayVerification };
+module.exports = { payForBook, payForRegeneration, validateApplePayVerification, applePayVerification };
