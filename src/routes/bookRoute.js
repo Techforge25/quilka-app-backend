@@ -1,9 +1,9 @@
 const { Router } = require("express");
 const { authentication } = require("../middlewares/auth");
-const { createBookInCustom, createBookInAI, fetchMyBooks, 
-viewBook, viewBookContent, createFrontAndCoverImages, regenerateFrontAndCoverImages, 
-publishBook, fetchFrontAndBackImages, uploadManualFrontOrCoverImage,
-createFrontOrCoverImageWithCustomPrompt, regenerateFrontOrCoverImageWithCustomPrompt } = require("../controllers/bookController");
+const { reviewCredits, recommendPackage, createBookInCustom, createBookInAI, fetchMyBooks, viewBook, 
+viewBookContent, createFrontAndCoverImages, regenerateFrontAndCoverImages, publishBook, 
+fetchFrontAndBackImages, uploadManualFrontOrCoverImage, createFrontOrCoverImageWithCustomPrompt, 
+regenerateFrontOrCoverImageWithCustomPrompt } = require("../controllers/bookController");
 const { rateLimit } = require("../middlewares/rateLimit");
 
 // Router instance
@@ -11,6 +11,9 @@ const bookRouter = Router();
 
 // Inject middleware
 bookRouter.use(authentication);
+
+// Review credits
+bookRouter.route("/review-credits").post(reviewCredits, recommendPackage);
 
 // Create book in custom & AI / Fetch my books
 bookRouter.route("/")

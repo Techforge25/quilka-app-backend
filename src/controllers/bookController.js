@@ -3,7 +3,7 @@ const ApiResponse = require("../utils/ApiResponse");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
 const validatePayload = require("../utils/validatePayload");
-const { createBookValidator, uploadManualFrontOrCoverImageValidator } = require("../validators/bookValidator");
+const { createBookValidator, uploadManualFrontOrCoverImageValidator, reviewCreditsValidator } = require("../validators/bookValidator");
 const { isValidObjectId, startSession } = require("mongoose");
 const convertToMongoId = require("../utils/convertToMongoId");
 const { emptyList, consumptionType } = require("../constants");
@@ -20,6 +20,76 @@ const { saveTokenConsumption } = require("../utils/saveTokenConsumption");
 const { computeImageGenerationCost } = require("../utils/costComputation");
 const generateQRCode = require("../utils/generateQRCode");
 const User = require("../models/userModel");
+const Package = require("../models/packageModel");
+
+// Review credits
+const reviewCredits = asyncHandler(async (request, response, next) => {
+    const userId = request.user._id;
+
+    // Sanitize payload
+    const { selectedSpreads } = validatePayload(reviewCreditsValidator, request.body) || {};
+
+    // Fetch available spreads from cache
+    const key = `users:${userId}:spreads`;
+    let availableSpreads = await getCache(key);
+    if(!availableSpreads)
+    {
+        // Get from DB
+        const user = await User.findById(userId).select("-_id wallet.spreads").lean();
+        if(!user) throw new ApiError(404, "Wallet not found associated with this account");
+        availableSpreads = user.wallet.spreads;
+        await setCache(key, availableSpreads, 5);
+    }
+
+    // Pass to recommended package controller
+    if(availableSpreads < selectedSpreads)
+    {
+        request.payload = { availableSpreads, selectedSpreads };
+        return next();
+    }
+
+    // Payload
+    const payload = {
+        recommended: false,
+        selectedSpreads,
+        availableSpreads,
+        remainingSpreadsAfterThisBook: availableSpreads - selectedSpreads
+    };
+
+    // Response
+    return response.status(200).json(new ApiResponse(200, payload, "Credits review info has been fetched"));
+});
+
+// Recommend package
+const recommendPackage = asyncHandler(async (request, response) => {
+    // Get metadata
+    const { availableSpreads, selectedSpreads } = request.payload;
+
+    // Get packages from cache
+    let packages = await getCache("packages");
+    if(!packages)
+    {
+        // Get from DB
+        packages = await Package.find({ type: "spreads" }).select("productId name quantity").sort("quantity").lean();
+        await setCache("packages", packages, 60 * 24);
+    }
+    if(!packages.length) throw new ApiError(404, "No recommended package found");
+
+    // Calculate spreads needed
+    const neededSpreads = selectedSpreads - availableSpreads;
+
+    // Payload
+    const payload = {
+        recommended: true,
+        recommendedPackage: packages.find(package => package.quantity >= neededSpreads),
+        selectedSpreads,
+        availableSpreads,
+        neededSpreads
+    };
+
+    // Response
+    return response.status(200).json(new ApiResponse(200, payload, "Credits review info has been fetched"));
+});
 
 // Create book in custom
 const createBookInCustom = asyncHandler(async (request, response, next) => {
@@ -980,7 +1050,7 @@ const uploadManualFrontOrCoverImage = asyncHandler(async (request, response) => 
     return response.status(200).json(new ApiResponse(200, null, `Book ${type} image has been uploaded`));
 });
 
-module.exports = { createBookInCustom, createBookInAI, fetchMyBooks, viewBook, viewBookContent, 
-createFrontAndCoverImages, regenerateFrontAndCoverImages, createFrontOrCoverImageWithCustomPrompt, 
-regenerateFrontOrCoverImageWithCustomPrompt, publishBook, fetchFrontAndBackImages, 
-uploadManualFrontOrCoverImage };
+module.exports = { reviewCredits, recommendPackage, createBookInCustom, createBookInAI, fetchMyBooks, 
+viewBook, viewBookContent, createFrontAndCoverImages, regenerateFrontAndCoverImages, 
+createFrontOrCoverImageWithCustomPrompt, regenerateFrontOrCoverImageWithCustomPrompt, 
+publishBook, fetchFrontAndBackImages, uploadManualFrontOrCoverImage };
