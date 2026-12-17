@@ -2,6 +2,11 @@ const joi = require("joi");
 const { allowedIllustrationStyles, allowedBookSizes, allowedIllustrationSizes, 
 allowedTextSizes, allowedSpreadSizes, allowedLanguages } = require("../constants");
 
+// Review credits validator
+const reviewCreditsValidator = joi.object({
+    selectedSpreads: joi.number().integer().required().min(1).positive().label("Selected spreads")
+});
+
 // Create book validator
 const createBookValidator = joi.object({
     // Book creation mode
@@ -70,4 +75,4 @@ const uploadManualFrontOrCoverImageValidator = joi.object({
     url: joi.string().trim().required().uri().label("URL")
 });
 
-module.exports = { createBookValidator, uploadManualFrontOrCoverImageValidator };
+module.exports = { reviewCreditsValidator, createBookValidator, uploadManualFrontOrCoverImageValidator };
