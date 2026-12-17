@@ -21,6 +21,7 @@ const { computeImageGenerationCost } = require("../utils/costComputation");
 const generateQRCode = require("../utils/generateQRCode");
 const User = require("../models/userModel");
 const Package = require("../models/packageModel");
+const FreeCredit = require("../models/freeCreditModel");
 
 // Review credits
 const reviewCredits = asyncHandler(async (request, response, next) => {
@@ -65,15 +66,27 @@ const recommendPackage = asyncHandler(async (request, response) => {
     // Get metadata
     const { availableSpreads, selectedSpreads } = request.payload;
 
-    // Get packages from cache
-    let packages = await getCache("packages");
+    // Get packages from cache & free credits
+    let [packages, freeCredits] = await Promise.all([
+        getCache("packages"),
+        getCache("freeCredits")
+    ]);
+   
+    // Get packages from DB
     if(!packages)
     {
-        // Get from DB
         packages = await Package.find({ type: "spreads" }).select("productId name quantity").sort("quantity").lean();
         await setCache("packages", packages, 60 * 24);
     }
     if(!packages.length) throw new ApiError(404, "No recommended package found");
+
+    // Get free credits from DB
+    if(!freeCredits)
+    {
+        freeCredits = await FreeCredit.findOne({}).select("credits").lean();
+        if(!freeCredits) throw new ApiError(404, "Free regeneration credits allowance not found");
+        await setCache("freeCredits", freeCredits, 60 * 24 * 7);
+    }
 
     // Calculate spreads needed
     const neededSpreads = selectedSpreads - availableSpreads;
@@ -84,7 +97,8 @@ const recommendPackage = asyncHandler(async (request, response) => {
         recommendedPackage: packages.find(package => package.quantity >= neededSpreads),
         selectedSpreads,
         availableSpreads,
-        neededSpreads
+        neededSpreads,
+        freeCredits: freeCredits.credits
     };
 
     // Response
