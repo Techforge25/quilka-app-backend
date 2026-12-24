@@ -176,7 +176,14 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
         }));
 
         // Save generated content to spreads
-        await Spread.bulkWrite(bulkOperations, { session: dbSession });      
+        await Spread.bulkWrite(bulkOperations, { session: dbSession });
+
+        // Mark regeneration usage
+        await Book.updateOne(
+            { _id: bookId, userId },
+            { $inc: { regenerationsUsed: 1 } },
+            { session: dbSession }
+        );
 
         // Deduct regeneration
         await User.updateOne(
@@ -362,8 +369,34 @@ const refineStoryWithAI = asyncHandler(async (request, response) => {
         if(content.length > spreads[index].characterLimit) throw new ApiError(400, `Character limit exceeded for Spread ${spreadNo}`);
     });
 
-    // Deduct regenerations
-    await User.updateOne({ _id: userId }, { $inc: { "wallet.regenerations": -1 } });
+    // Database transaction
+    const dbSession = await startSession();
+    try
+    {
+        await dbSession.withTransaction(async () => {
+            // Deduct regenerations
+            await User.updateOne(
+                { _id: userId }, 
+                { $inc: { "wallet.regenerations": -1 } },
+                { session: dbSession }
+            );
+
+            // Mark regeneration usage
+            await Book.updateOne(
+                { _id: bookId, userId },
+                { $inc: { regenerationsUsed: 1 } },
+                { session: dbSession }
+            );
+        });
+    } 
+    catch(error) 
+    {
+        throw error;
+    } 
+    finally 
+    {
+        await dbSession.endSession();
+    }   
 
     // Delete cache
     await deleteMultiCaches(`books:${bookId}*`, `books:${userId}*`, `users:${userId}*`);
