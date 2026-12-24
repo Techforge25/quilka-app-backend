@@ -119,7 +119,7 @@ class LLMService
             
             // Find generated image
             const imagePart = illustrationResponse.candidates?.[0]?.content?.parts?.find((part) => part.inlineData);
-            if(!imagePart?.inlineData?.data) throw new ApiError(500, "Inline data is missing");
+            if(!imagePart?.inlineData?.data) throw new ApiError(500, "We couldn't generate the illustration. Please try again.");
 
             // Download base64 image
             const imageBuffer = Buffer.from(imagePart.inlineData.data, "base64");
@@ -181,8 +181,8 @@ class LLMService
             // Find generated images
             const frontImagePart = frontResponse.candidates?.[0]?.content?.parts?.find((part) => part.inlineData);
             const coverImagePart = coverResponse.candidates?.[0]?.content?.parts?.find((part) => part.inlineData);
-            if(!frontImagePart?.inlineData?.data) throw new ApiError(500, "Inline data of front image is missing");
-            if(!coverImagePart?.inlineData?.data) throw new ApiError(500, "Inline data of cover image is missing");
+            if(!frontImagePart?.inlineData?.data) throw new ApiError(500, "We couldn't generate the front image. Please try again.");
+            if(!coverImagePart?.inlineData?.data) throw new ApiError(500, "We couldn't generate the cover image. Please try again.");
 
             // Download base64 images
             const frontImageBuffer = Buffer.from(frontImagePart.inlineData.data, "base64");
@@ -260,7 +260,7 @@ class LLMService
             
             // Find generated image
             const imagePart = illustrationResponse.candidates?.[0]?.content?.parts?.find((part) => part.inlineData);
-            if(!imagePart?.inlineData?.data) throw new ApiError(500, "Inline data is missing");
+            if(!imagePart?.inlineData?.data) throw new ApiError(500, "We couldn't generate the illustration. Please try again.");
 
             // Download base64 image
             const imageBuffer = Buffer.from(imagePart.inlineData.data, "base64");
