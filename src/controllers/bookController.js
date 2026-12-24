@@ -714,16 +714,19 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
     const frontUrl = uploadFront.secure_url;
     const coverUrl = uploadCover.secure_url;
 
-    // Save to db
-    book.frontImage = frontUrl;
-    book.backImage = coverUrl;
-
     // Start transactional queries
     const dbSession = await startSession();
     try
     {
         dbSession.startTransaction();
-        await book.save({ session: dbSession });
+        await Book.updateOne(
+            { _id: bookId, userId },
+            { 
+                $set: { frontImage: frontUrl, backImage: coverUrl }, 
+                $inc: { regenerationsUsed: 1 } 
+            },
+            { session: dbSession }
+        );
 
         // Deduct regenerations
         await User.updateOne(
@@ -924,6 +927,7 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
         payload.coverUrl = uploadResult.secure_url;
         book.backImage = uploadResult.secure_url;
     }
+    book.regenerationsUsed += 1;
 
     // Start transactional queries
     const dbSession = await startSession();
