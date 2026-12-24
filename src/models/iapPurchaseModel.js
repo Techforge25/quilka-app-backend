@@ -1,4 +1,5 @@
 const { Schema, model } = require("mongoose");
+const aggregatePaginate = require("mongoose-aggregate-paginate-v2");
 
 // Apple transaction info
 const appleTransactionSchema = new Schema({
@@ -39,6 +40,9 @@ const iapTransactionSchema = new Schema({
     // Status
     status: { type: String, trim: true, enum: ["pending", "paid", "failed", "refunded"], default: "pending" }
 }, { timestamps: true });
+
+// Add pagination plugin
+iapTransactionSchema.plugin(aggregatePaginate);
 
 // Model
 const IapTransaction = model("IapTransaction", iapTransactionSchema);
