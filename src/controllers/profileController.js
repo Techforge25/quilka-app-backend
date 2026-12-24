@@ -10,6 +10,7 @@ const { getCache, setCache, deleteCacheByPattern, getAndDeleteCache } = require(
 const generateCode = require("../utils/generateCode");
 const IapTransaction = require("../models/iapPurchaseModel");
 const convertToMongoId = require("../utils/convertToMongoId");
+const { emptyList } = require("../constants");
 
 // View personal info
 const viewPersonalInfo = asyncHandler(async (request, response) => {
@@ -58,7 +59,7 @@ const fetchLastPlanDetails = asyncHandler(async (request, response) => {
         // Match
         { $match: { userId } },
 
-        // Lookup pakcage/plan
+        // Lookup package/plan
         {
             $lookup: {
                 from: "packages",
@@ -79,17 +80,45 @@ const fetchLastPlanDetails = asyncHandler(async (request, response) => {
         { $limit: 1 },
 
         // Projection
-        {
-            $project: {
-                _id: 0,
-                plan: 1
-            }
-        }
+        { $project: { _id: 0, plan: 1, price: 1 } }
     ]);
     if(!lastPlan) return response.status(200).json(new ApiResponse(200, lastPlan, "You've not purchased any plan yet!"));
 
     // Response
-    return response.status(200).json(new ApiResponse(200, userId, "Credits have been fetched"));    
+    return response.status(200).json(new ApiResponse(200, userId, "Last plan details have been fetched"));    
+});
+
+// Fetch purchasing history
+const fetchPurchasingHistory = asyncHandler(async (request, response) => {
+    const userId = convertToMongoId(request.user._id);
+    const { page = 1, limit = 10 } = request.query;
+
+    // Fetch
+    const purchasingHistory = await IapTransaction.aggregatePaginate([
+        // Match
+        { $match: { userId } },
+
+        // Lookup package/plan
+        {
+            $lookup: {
+                from: "packages",
+                localField: "packageId",
+                foreignField: "_id",
+                as: "plan",
+                pipeline: [{ $project: { _id: 0, productId: 1, name: 1, type: 1, quantity: 1 } }]
+            }
+        },
+
+        // Sort
+        { $sort: { createdAt: -1 } },
+
+        // Projection
+        { $project: { _id: 0, plan: 1, price: 1 } }
+    ], { page, limit });
+    if(!purchasingHistory.totalDocs) return response.status(200).json(new ApiResponse(200, emptyList, "No purchasing history found"));
+
+    // Response
+    return response.status(200).json(new ApiResponse(200, purchasingHistory, "Purchasing history has been fetched"));
 });
 
 // Update personal info
@@ -205,5 +234,5 @@ const confirmDeleteAccount = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, null, "Your account has been suspended and is scheduled for permanent deletion in 30 days"));
 });
 
-module.exports = { viewPersonalInfo, fetchMyCredits, fetchLastPlanDetails, updateInfo, 
-updatePassword, sendSupportEmail, deleteAccount, confirmDeleteAccount };
+module.exports = { viewPersonalInfo, fetchMyCredits, fetchLastPlanDetails, fetchPurchasingHistory, 
+updateInfo, updatePassword, sendSupportEmail, deleteAccount, confirmDeleteAccount };

@@ -1,7 +1,7 @@
 const { Router } = require("express");
 const { authentication } = require("../middlewares/auth");
-const { viewPersonalInfo, fetchMyCredits, fetchLastPlanDetails, updateInfo, 
-updatePassword, sendSupportEmail, deleteAccount, confirmDeleteAccount } = require("../controllers/profileController");
+const { viewPersonalInfo, fetchMyCredits, fetchLastPlanDetails, fetchPurchasingHistory, 
+updateInfo, updatePassword, sendSupportEmail, deleteAccount, confirmDeleteAccount } = require("../controllers/profileController");
 const { expressRateLimit } = require("../middlewares/rateLimit");
 const upload = require("../utils/multer");
 
@@ -19,8 +19,11 @@ profileRouter.route("/info")
 // Fetch my credits
 profileRouter.route("/credits").get(fetchMyCredits);
 
-// Fetch my credits
+// Fetch last plan purchased details
 profileRouter.route("/last-plan-details").get(fetchLastPlanDetails);
+
+// Fetch purchasing history
+profileRouter.route("/purchasing-history").get(fetchPurchasingHistory);
 
 // Update password
 profileRouter.route("/password").patch(expressRateLimit({ maxRequests: 3, minutes: 1 }), updatePassword);
