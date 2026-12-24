@@ -28,7 +28,10 @@ const bookSchema = new Schema({
 
     // Media
     frontImage: { type: String, trim: true, default: null },
-    backImage: { type: String, trim: true, default: null }
+    backImage: { type: String, trim: true, default: null },
+
+    // Regeneration usage
+    regenerationsUsed: { type: Number, default: 0 }
 }, { timestamps: true });
 
 // Add pagination plugin
