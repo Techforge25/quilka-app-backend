@@ -8,6 +8,8 @@ deleteAccountValidator } = require("../validators/profileValidator");
 const emailQueue = require("../queues/emailQueue");
 const { getCache, setCache, deleteCacheByPattern, getAndDeleteCache } = require("../redis/redisHelpers");
 const generateCode = require("../utils/generateCode");
+const IapTransaction = require("../models/iapPurchaseModel");
+const convertToMongoId = require("../utils/convertToMongoId");
 
 // View personal info
 const viewPersonalInfo = asyncHandler(async (request, response) => {
@@ -45,6 +47,49 @@ const fetchMyCredits = asyncHandler(async (request, response) => {
 
     // Response
     return response.status(200).json(new ApiResponse(200, credits, "Credits have been fetched"));
+});
+
+// Fetch last plan purchased details
+const fetchLastPlanDetails = asyncHandler(async (request, response) => {
+    const userId = convertToMongoId(request.user._id);
+
+    // Fetch
+    const [lastPlan] = await IapTransaction.aggregate([
+        // Match
+        { $match: { userId } },
+
+        // Lookup pakcage/plan
+        {
+            $lookup: {
+                from: "packages",
+                localField: "packageId",
+                foreignField: "_id",
+                as: "plan",
+                pipeline: [{ $project: { _id: 0, productId: 1, name: 1, type: 1, quantity: 1 } }]
+            }
+        },
+
+        // Unwind
+        { $unwind: { path: "$plan", preserveNullAndEmptyArrays: true } },
+
+        // Sort
+        { $sort: { createdAt: -1 } },
+
+        // Limit
+        { $limit: 1 },
+
+        // Projection
+        {
+            $project: {
+                _id: 0,
+                plan: 1
+            }
+        }
+    ]);
+    if(!lastPlan) return response.status(200).json(new ApiResponse(200, lastPlan, "You've not purchased any plan yet!"));
+
+    // Response
+    return response.status(200).json(new ApiResponse(200, userId, "Credits have been fetched"));    
 });
 
 // Update personal info
@@ -160,5 +205,5 @@ const confirmDeleteAccount = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, null, "Your account has been suspended and is scheduled for permanent deletion in 30 days"));
 });
 
-module.exports = { viewPersonalInfo, fetchMyCredits, updateInfo, updatePassword, 
-sendSupportEmail, deleteAccount, confirmDeleteAccount };
+module.exports = { viewPersonalInfo, fetchMyCredits, fetchLastPlanDetails, updateInfo, 
+updatePassword, sendSupportEmail, deleteAccount, confirmDeleteAccount };
