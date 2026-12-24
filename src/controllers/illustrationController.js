@@ -143,6 +143,13 @@ const regenerateIllustraton = asyncHandler(async (request, response) => {
             { session: dbSession }
         );
 
+        // Mark regeneration usage
+        await Book.updateOne(
+            { _id: bookId, userId },
+            { $inc: { regenerationsUsed: 1 } },
+            { session: dbSession }
+        );
+
         // Commit transaction
         await dbSession.commitTransaction();
     }
@@ -285,9 +292,6 @@ const regenerateWithCustomPrompt = asyncHandler(async (request, response) => {
     const { bookId } = request.params;
     const { book, spread, customPrompt, referenceImageURL, previousReferenceImages } = request.payload;
 
-    // Find regenerations
-    const regeneration = await Regeneration.findOne({ userId, bookId });
-
     // Validate regenerations
     const user = await User.findById(userId).select("-_id wallet");
     if(!user) throw new ApiError(404, "User not found");
@@ -333,6 +337,13 @@ const regenerateWithCustomPrompt = asyncHandler(async (request, response) => {
         await User.updateOne(
             { _id: userId }, 
             { $inc: { "wallet.regenerations": -1 } },
+            { session: dbSession }
+        );
+
+        // Mark regeneration usage
+        await Book.updateOne(
+            { _id: bookId, userId },
+            { $inc: { regenerationsUsed: 1 } },
             { session: dbSession }
         );
 
