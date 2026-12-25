@@ -82,6 +82,68 @@ class LLMService
         }
     }
 
+    // Generate illustration (With Retry Mechanism)
+    async generateIllustration(aiModel = this.model.image["gemini-3.1-flash-image"], contents, retries = 3)
+    {
+        try
+        {
+            // Retry mechanism
+            let attempts = 0;
+            let illustrationResponse = null;
+            let imageBuffer = null;
+            for(let i = 1; i <= retries; i++)
+            {
+                illustrationResponse = await this.ai.models.generateContent({
+                    model: aiModel,
+                    contents,
+                    config: {
+                        responseModalities: ["IMAGE"], 
+                        thinkingConfig: { thinkingLevel: "High", includeThoughts: true }
+                    }
+                });
+
+                if(!illustrationResponse)
+                {
+                    attempts = i;
+                    if(attempts <= retries) continue;
+                    throw new ApiError(500, `Failed to generate illustration. Please try again. Retries:(${retries})`);
+                }
+                
+                // Find generated image
+                const imagePart = illustrationResponse.candidates?.[0]?.content?.parts?.find((part) => part.inlineData);
+                if(!imagePart?.inlineData?.data)
+                {
+                    attempts = i;
+                    if(attempts <= retries) continue;
+                    throw new ApiError(500, `We couldn't generate the illustration. Please try again. Retries:(${retries})`);
+                }
+
+                // Download base64 image
+                imageBuffer = Buffer.from(imagePart.inlineData.data, "base64");
+                if(!imageBuffer)
+                {
+                    attempts = i;
+                    if(attempts <= retries) continue;
+                    throw new ApiError(500, `Failed to download base64 image. Please try again. Retries:(${retries})`);
+                }
+                break;
+            }
+
+            // Extract usage metadata
+            const usageMetadata = illustrationResponse.usageMetadata;
+
+            // Validate
+            if(!usageMetadata) throw new ApiError(500, "Unable to process illustration details. Please try again later.");
+            if(!imageBuffer) throw new ApiError(500, "Unable to process the generated illustration. Please try again later.");
+            return { imageBuffer, usageMetadata };
+        }
+        catch(error)
+        {
+            console.log(`Failed to generate illustration:`, error instanceof Error ? error.message : error);
+            throw error;
+        }
+    }
+
     // Generate / Regenerate story illustration
     async generateStoryIllustration(dynamicPrompt, aiModel = this.model.image["gemini-3.1-flash-image"], previousReferenceImagesURLs = [], userProvidedReference = null)
     { 
@@ -108,25 +170,10 @@ class LLMService
             }
 
             // Generate illustration
-            const illustrationResponse = await this.ai.models.generateContent({
-                model: aiModel,
-                contents,
-                config: { 
-                    responseModalities: ["IMAGE"], 
-                    thinkingConfig: { thinkingLevel: "High", includeThoughts: true }
-                }
-            });
-            
-            // Find generated image
-            const imagePart = illustrationResponse.candidates?.[0]?.content?.parts?.find((part) => part.inlineData);
-            if(!imagePart?.inlineData?.data) throw new ApiError(500, "We couldn't generate the illustration. Please try again.");
-
-            // Download base64 image
-            const imageBuffer = Buffer.from(imagePart.inlineData.data, "base64");
-            if(!imageBuffer) throw new ApiError(500, "Failed to download base64 image");
+            const { imageBuffer, usageMetadata } = await this.generateIllustration(aiModel, contents);
 
             // Extract token counts
-            const { promptTokenCount, candidatesTokenCount, thoughtsTokenCount, totalTokenCount, candidatesTokensDetails } = illustrationResponse.usageMetadata;
+            const { promptTokenCount, candidatesTokenCount, thoughtsTokenCount, totalTokenCount, candidatesTokensDetails } = usageMetadata;
             return { imageBuffer, promptTokenCount, candidatesTokenCount, thoughtsTokenCount, totalTokenCount, candidatesTokensDetails };
         }
         catch(error)
@@ -155,40 +202,12 @@ class LLMService
 
             // Generate parallel
             const [frontResponse, coverResponse] = await Promise.all([
-                // Front
-                this.ai.models.generateContent({
-                    contents: frontImageContents,
-                    model: aiModel,
-                    config: { 
-                        responseModalities: ["IMAGE"],
-                        thinkingConfig: { thinkingLevel: "High", includeThoughts: true }
-                    },
-                }),
-
-                // Cover
-                this.ai.models.generateContent({
-                    contents: coverImageContents,
-                    model: aiModel,
-                    config: { 
-                        responseModalities: ["IMAGE"],
-                        thinkingConfig: { thinkingLevel: "High", includeThoughts: true }
-                    }
-                }),
+                this.generateIllustration(aiModel, frontImageContents),
+                this.generateIllustration(aiModel, coverImageContents)
             ]);
-            if(!frontResponse) throw new ApiError(500, "Failed to generate front image");
-            if(!coverResponse) throw new ApiError(500, "Failed to generate cover image");
 
-            // Find generated images
-            const frontImagePart = frontResponse.candidates?.[0]?.content?.parts?.find((part) => part.inlineData);
-            const coverImagePart = coverResponse.candidates?.[0]?.content?.parts?.find((part) => part.inlineData);
-            if(!frontImagePart?.inlineData?.data) throw new ApiError(500, "We couldn't generate the front image. Please try again.");
-            if(!coverImagePart?.inlineData?.data) throw new ApiError(500, "We couldn't generate the cover image. Please try again.");
-
-            // Download base64 images
-            const frontImageBuffer = Buffer.from(frontImagePart.inlineData.data, "base64");
-            const coverImageBuffer = Buffer.from(coverImagePart.inlineData.data, "base64");
-            if(!frontImageBuffer) throw new ApiError(500, "Failed to download base64 front image");
-            if(!coverImageBuffer) throw new ApiError(500, "Failed to download base64 cover image");
+            const { imageBuffer: frontImageBuffer, usageMetadata: frontUsageMetadata } = frontResponse;
+            const { imageBuffer: coverImageBuffer, usageMetadata: coverUsageMetadata } = coverResponse;
 
             // Extract Front Tokens
             const { 
@@ -197,7 +216,7 @@ class LLMService
                 thoughtsTokenCount: frontThoughtsTokenCount,
                 totalTokenCount: frontTotalTokenCount,
                 candidatesTokensDetails: frontCandidatesTokensDetails
-            } = frontResponse.usageMetadata;
+            } = frontUsageMetadata;
 
             // Extract Cover Tokens
             const { 
@@ -206,7 +225,7 @@ class LLMService
                 thoughtsTokenCount: coverThoughtsTokenCount,
                 totalTokenCount: coverTotalTokenCount,
                 candidatesTokensDetails: coverCandidatesTokensDetails
-            } = coverResponse.usageMetadata;
+            } = coverUsageMetadata;
 
             return {
                 frontImageBuffer, 
@@ -248,26 +267,10 @@ class LLMService
             }
 
             // Generate illustration
-            const illustrationResponse = await this.ai.models.generateContent({
-                model: aiModel,
-                contents,
-                config: { 
-                    responseModalities: ["IMAGE"],
-                    thinkingConfig: { thinkingLevel: "High", includeThoughts: true }
-                }
-            });
-            if(!illustrationResponse) throw new ApiError(500, "Failed to generate illustration");
-            
-            // Find generated image
-            const imagePart = illustrationResponse.candidates?.[0]?.content?.parts?.find((part) => part.inlineData);
-            if(!imagePart?.inlineData?.data) throw new ApiError(500, "We couldn't generate the illustration. Please try again.");
-
-            // Download base64 image
-            const imageBuffer = Buffer.from(imagePart.inlineData.data, "base64");
-            if(!imageBuffer) throw new ApiError(500, "Failed to download base64 image");
+            const { imageBuffer, usageMetadata } = await this.generateIllustration(aiModel, contents);
 
             // Extract token counts
-            const { promptTokenCount, candidatesTokenCount, thoughtsTokenCount, totalTokenCount, candidatesTokensDetails } = illustrationResponse.usageMetadata;
+            const { promptTokenCount, candidatesTokenCount, thoughtsTokenCount, totalTokenCount, candidatesTokensDetails } = usageMetadata;
             return { imageBuffer, promptTokenCount, candidatesTokenCount, thoughtsTokenCount, totalTokenCount, candidatesTokensDetails };            
         }
         catch(error)
