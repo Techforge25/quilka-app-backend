@@ -73,7 +73,10 @@ const fetchAppStorePackages = asyncHandler(async (request, response) => {
         if(!packages || !Array.isArray(packages.data)) throw new ApiError(400, "Packages not found");
 
         // Extract product IDs
-        packages = packages.data.map(package => package.attributes?.productId);
+        packages = packages.data.map(package => ({ 
+            productId: package.attributes?.productId, 
+            productResourceId: package.id 
+        }));
         await setCache(key, packages, -1);
     }
 
