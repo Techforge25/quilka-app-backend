@@ -20,6 +20,7 @@ const userSchema = new Schema({
     appleId: { type: String, trim: true, required: function() { return this.appleAccount } },
 
     // Basic info
+    logo: { type: String, trim: true, default: "https://res.cloudinary.com/ndlremz2/image/upload/v1798522760/placeholder.jpg" },
     fullName: { type: String, trim: true, required: true },
     email: { type: String, trim: true, lowercase: true, required: true, unique: [true, "This email has already been registered"] },
     password: { type: String, trim: true, required: isPasswordRequired },
