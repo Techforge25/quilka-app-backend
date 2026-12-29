@@ -6,6 +6,7 @@ const fullNamePattern = /^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/;
 
 // Update info validator
 const updateInfoValidator = joi.object({
+    logo: joi.string().trim().uri().required().label("Logo"),
     fullName: joi.string().trim().min(2).max(60).pattern(fullNamePattern).required().label("Full name"),
 });
 
