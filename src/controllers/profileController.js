@@ -22,7 +22,7 @@ const viewPersonalInfo = asyncHandler(async (request, response) => {
     if(!user)
     {
         // Get from DB
-        user = await User.findById(userId).select("-_id fullName email").lean();
+        user = await User.findById(userId).select("-_id fullName email logo").lean();
         if(!user) throw new ApiError(404, "User not found");
         await setCache(key, user, 20);
     }
@@ -126,10 +126,10 @@ const updateInfo = asyncHandler(async (request, response) => {
     const userId = request.user._id;
 
     // Get validated payload
-    const { fullName } = validatePayload(updateInfoValidator, request.body) || {};
+    const { logo, fullName } = validatePayload(updateInfoValidator, request.body) || {};
 
     // Update
-    User.findByIdAndUpdate(userId, { $set: { fullName } })
+    User.findByIdAndUpdate(userId, { $set: { logo, fullName } })
     .catch(error => console.log("Failed to update personal info:", error));
 
     // Delete cache
@@ -137,7 +137,7 @@ const updateInfo = asyncHandler(async (request, response) => {
     .catch(error => console.log("Failed to delete user cache:", error));
 
     // Response
-    return response.status(200).json(new ApiResponse(200, fullName, "Personal info has been updated"));
+    return response.status(200).json(new ApiResponse(200, { logo, fullName }, "Personal info has been updated"));
 });
 
 // Update password
