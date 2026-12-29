@@ -36,8 +36,8 @@ const userSchema = new Schema({
 
     // Wallet
     wallet: {
-        spreads: { type: Number, default: 0 },
-        regenerations: { type: Number, default: 0 }
+        spreads: { type: Number, default: 2 },
+        regenerations: { type: Number, default: 1 }
     },
 
     // Social account flags
