@@ -8,7 +8,8 @@ const ApiError = require("../utils/ApiError");
 
 // Fetch packages
 const fetchPackages = asyncHandler(async (request, response) => {
-    const { page = 1, limit = 10 } = request.query;
+    const { page = 1, limit = 10, type = "spreads" } = request.query;
+    if(!["spreads", "regenerations"].includes(type)) throw new ApiError(400, "Invalid package type. Allowed types are `spreads`, `regenerations`");
 
     // Get from cache
     const key = `packages:page:${page}:limit:${limit}`;
@@ -24,6 +25,9 @@ const fetchPackages = asyncHandler(async (request, response) => {
             {
                 $project: {
                     name: 1,
+                    type: 1,
+                    quantity: 1,
+                    productId: 1,
                     credits: 1,
                     price: 1,
                     description: 1,
