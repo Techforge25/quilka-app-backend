@@ -12,12 +12,14 @@ const fetchPackages = asyncHandler(async (request, response) => {
     if(!["spreads", "regenerations"].includes(type)) throw new ApiError(400, "Invalid package type. Allowed types are `spreads`, `regenerations`");
 
     // Get from cache
-    const key = `packages:page:${page}:limit:${limit}`;
+    const key = `packages:page:${page}:limit:${limit}:type:${type}`;
     let packages = await getCache(key);
     if(!packages)
     {
         // Get from DB
         packages = await Package.aggregatePaginate([
+            // Match
+            { $match: { type } },
             // Sort
             { $sort: { createdAt: 1 } },
 
