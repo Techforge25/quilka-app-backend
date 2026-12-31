@@ -6,7 +6,7 @@ const { isValidObjectId } = require("mongoose");
 const convertToMongoId = require("../utils/convertToMongoId");
 const joi = require("joi");
 const validatePayload = require("../utils/validatePayload");
-const { promptGuideForStoryPromptValidation, promptGuideForTextGeneration, promptGuideForTextRegeneration, 
+const { promptGuideForTextGeneration, promptGuideForTextRegeneration, 
 promptGuideForCustomStoryRefinement } = require("../utils/promptGuide");
 const llm = require("../service/llmService");
 const { allowedTextSizes, consumptionType } = require("../constants");
@@ -41,12 +41,6 @@ const validateGenerateStoryTextWithAI = asyncHandler(async (request, response, n
     if(book.status !== "draft") throw new ApiError(403, "The story generation with AI cannot be proceeded while the book is not in draft state");
     if(book.draftStage !== 1) throw new ApiError(403, "The story generation with AI cannot be proceeded while the book is not in draft stage 1");
     if(book.mode !== "AI") throw new ApiError(400, "To generate story with AI, the book 'mode' must be an AI");
-
-    // Validate story prompt
-    const validationPrompt = promptGuideForStoryPromptValidation({ prompt: book.prompt });
-    const aiModel = llm.model.text["gemini-3.5-flash-lite"];
-    const validation = await llm.validateStoryPrompt(validationPrompt, aiModel);
-    if(!validation.isValid) throw new ApiError(400, "Please enter an idea related to a children's storybook");
 
     // Forward
     request.payload = { userId, bookId, book, spreads, aiModel };
@@ -197,7 +191,7 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
 
         // Deduct regeneration
         await User.updateOne(
-            { _id: userId }, 
+            { _id: userId, "wallet.regenerations": { $gte: 1 } },
             { $inc: { "wallet.regenerations": -1 } },
             { session: dbSession }
         );
@@ -208,7 +202,7 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -386,7 +380,7 @@ const refineStoryWithAI = asyncHandler(async (request, response) => {
         await dbSession.withTransaction(async () => {
             // Deduct regenerations
             await User.updateOne(
-                { _id: userId }, 
+                { _id: userId, "wallet.regenerations": { $gte: 1 } }, 
                 { $inc: { "wallet.regenerations": -1 } },
                 { session: dbSession }
             );
