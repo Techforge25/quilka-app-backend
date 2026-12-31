@@ -56,6 +56,37 @@ class LLMService
         };
     }
 
+    // Validate story prompt
+    async validateStoryPrompt(dynamicPrompt, aiModel = this.model.text["gemini-3.5-flash-lite"])
+    {
+        try
+        {
+            const validationResponse = await this.ai.models.generateContent({
+                contents: dynamicPrompt,
+                model: aiModel,
+                config: {
+                    responseMimeType: "application/json",
+                    temperature: 0
+                }
+            });
+
+            // Extract validation result
+            const aiContent = validationResponse.text;
+            if(!aiContent) throw new ApiError(500, "Failed to validate story prompt");
+
+            // Parse JSON response
+            const validation = JSON.parse(aiContent);
+
+            // Validate response
+            if(typeof validation.isValid !== "boolean") throw new ApiError(500, "Invalid story prompt validation response");
+            return validation;
+        }
+        catch(error)
+        {
+            throw error;
+        }
+    }
+
     // Generate / Regenerate story text
     async generateStoryText(dynamicPrompt, aiModel = this.model.text["gemini-3.5-flash"])
     {
