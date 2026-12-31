@@ -74,7 +74,7 @@ const payForBook = asyncHandler(async (request, response) => {
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -144,7 +144,7 @@ const payForRegeneration = asyncHandler(async (request, response) => {
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -174,7 +174,7 @@ const validateApplePayVerification = asyncHandler(async (request, response, next
     } 
     catch(error)
     {
-        throw new ApiError(400, error.message);
+        throw error;
     }
 
     console.log("Transaction details", transaction);

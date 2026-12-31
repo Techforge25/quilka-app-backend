@@ -21,8 +21,8 @@ const { saveTokenConsumption } = require("../utils/saveTokenConsumption");
 const { computeTextGenerationCost } = require("../utils/costComputation");
 const User = require("../models/userModel");
 
-// Generate story with AI
-const generateStoryTextWithAI = asyncHandler(async (request, response, next) => {
+// Validate generate story text with AI middleware
+const validateGenerateStoryTextWithAI = asyncHandler(async (request, response, next) => {
     const userId = request.user._id;
 
     // Sanitize book ID
@@ -42,13 +42,19 @@ const generateStoryTextWithAI = asyncHandler(async (request, response, next) => 
     if(book.draftStage !== 1) throw new ApiError(403, "The story generation with AI cannot be proceeded while the book is not in draft stage 1");
     if(book.mode !== "AI") throw new ApiError(400, "To generate story with AI, the book 'mode' must be an AI");
 
+    // Forward
+    request.payload = { userId, bookId, book, spreads, aiModel };
+    return next();
+}); 
+
+// Generate story with AI
+const generateStoryTextWithAI = asyncHandler(async (request, response, next) => {
+    // Get metadata from previous middleware
+    const { userId, bookId, book, spreads, aiModel } = request.payload;
+
     // Determine first time generation or regeneration
     const isFirstTime = spreads.every(spread => spread.content === null);
-    if(!isFirstTime)
-    {
-        request.payload = { book, spreads };
-        return next();
-    }
+    if(!isFirstTime) return next();
 
     // Extract total story characters limit
     const totalStoryCharactersLimit = spreads.reduce((acc, spread) => acc + spread.characterLimit, 0);
@@ -62,7 +68,6 @@ const generateStoryTextWithAI = asyncHandler(async (request, response, next) => 
         totalCharacters: totalStoryCharactersLimit,
         spreads
     });
-    const aiModel = llm.model.text["gemini-3.5-flash-lite"];
 
     // Generate story
     const output = await llm.generateStoryText(dynamicPrompt, aiModel);
@@ -76,6 +81,7 @@ const generateStoryTextWithAI = asyncHandler(async (request, response, next) => 
 
     // Split AI generated content into spreads
     const spreadContents = aiContent.split("spread break").map(content => content.trim());
+    if(spreadContents.length !== spreads.length) throw new ApiError(400, "AI generated an invalid number of spreads");
 
     // Validate each spread content
     spreadContents.forEach((content, index) => {
@@ -113,10 +119,8 @@ const generateStoryTextWithAI = asyncHandler(async (request, response, next) => 
 
 // Regenerate story text with AI
 const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
-    // Get metadata
-    const userId = request.user._id;
-    const { bookId } = request.params;
-    const { book, spreads } = request.payload;
+    // Get metadata from previous middleware
+    const { userId, bookId, book, spreads, aiModel } = request.payload;
 
     // Validate regenerations
     const user = await User.findById(userId).select("-_id wallet");
@@ -136,7 +140,6 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
         spreads,
         previousStory: spreads.map(spread => spread.content?.trim()).join(" ")
     });
-    const aiModel = llm.model.text["gemini-3.5-flash-lite"];
 
     // Generate story
     const output = await llm.generateStoryText(dynamicPrompt, aiModel);
@@ -150,6 +153,7 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
 
     // Split AI generated content into spreads
     const spreadContents = aiContent.split("spread break").map(content => content.trim());
+    if(spreadContents.length !== spreads.length) throw new ApiError(400, "AI generated an invalid number of spreads");
 
     // Validate each spread content
     spreadContents.forEach((content, index) => {
@@ -187,7 +191,7 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
 
         // Deduct regeneration
         await User.updateOne(
-            { _id: userId }, 
+            { _id: userId, "wallet.regenerations": { $gte: 1 } },
             { $inc: { "wallet.regenerations": -1 } },
             { session: dbSession }
         );
@@ -198,7 +202,7 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -376,7 +380,7 @@ const refineStoryWithAI = asyncHandler(async (request, response) => {
         await dbSession.withTransaction(async () => {
             // Deduct regenerations
             await User.updateOne(
-                { _id: userId }, 
+                { _id: userId, "wallet.regenerations": { $gte: 1 } }, 
                 { $inc: { "wallet.regenerations": -1 } },
                 { session: dbSession }
             );
@@ -621,5 +625,6 @@ const finalizeIllustrationPhase = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, null, "Illustration has been finalized"));
 });
 
-module.exports = { generateStoryTextWithAI, regenerateStoryTextwithAI, viewStoryContent, useNewStoryVersion, updateStory,
-refineStoryWithAI, updateStoryWithSpreadTextSize, finalizeTextPhase, finalizeIllustrationPhase };
+module.exports = { validateGenerateStoryTextWithAI,generateStoryTextWithAI, regenerateStoryTextwithAI, 
+viewStoryContent, useNewStoryVersion, updateStory, refineStoryWithAI, updateStoryWithSpreadTextSize, 
+finalizeTextPhase, finalizeIllustrationPhase };

@@ -15,7 +15,7 @@ const createBookValidator = joi.object({
     // Prompt key for AI mode
     prompt: joi.when("mode", {
         is: "AI",
-        then: joi.string().trim().required().max(1000),
+        then: joi.string().trim().required().min(3).max(1000),
         otherwise: joi.forbidden()
     }).label("Prompt"),
 

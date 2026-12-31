@@ -1,6 +1,6 @@
 const { Router } = require("express");
-const { generateStoryTextWithAI, regenerateStoryTextwithAI, useNewStoryVersion, 
-updateStory, viewStoryContent, refineStoryWithAI, updateStoryWithSpreadTextSize, 
+const { validateGenerateStoryTextWithAI, generateStoryTextWithAI, regenerateStoryTextwithAI, 
+useNewStoryVersion, updateStory, viewStoryContent, refineStoryWithAI, updateStoryWithSpreadTextSize, 
 finalizeTextPhase, finalizeIllustrationPhase } = require("../controllers/storyController");
 const { authentication } = require("../middlewares/auth");
 const { rateLimit } = require("../middlewares/rateLimit");
@@ -13,7 +13,7 @@ storyRouter.use(authentication);
 
 // Generate & Regenerate story text with AI / View story content / Update story
 storyRouter.route("/:bookId")
-.post(rateLimit(1, 1), generateStoryTextWithAI, regenerateStoryTextwithAI)
+.post(rateLimit(1, 1), validateGenerateStoryTextWithAI, generateStoryTextWithAI, regenerateStoryTextwithAI)
 .get(viewStoryContent)
 .patch(updateStory);
 

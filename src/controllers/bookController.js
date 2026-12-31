@@ -8,7 +8,7 @@ const { isValidObjectId, startSession } = require("mongoose");
 const convertToMongoId = require("../utils/convertToMongoId");
 const { emptyList, consumptionType } = require("../constants");
 const llm = require("../service/llmService");
-const { promptGuideForCoverImage, promptGuideForFrontImage } = require("../utils/promptGuide");
+const { promptGuideForCoverImage, promptGuideForFrontImage, promptGuideForStoryPromptValidation } = require("../utils/promptGuide");
 const { uploadToCloudinary } = require("../utils/cloudinary");
 const Spread = require("../models/spreadModel");
 const { customPromptValidatorForFrontAndCover } = require("../validators/illustrationValidator");
@@ -156,11 +156,12 @@ const createBookInCustom = asyncHandler(async (request, response, next) => {
         bookId = book._id;
 
         // Deduct spreads
-        await User.updateOne(
-            { _id: userId }, 
+        const result = await User.updateOne(
+            { _id: userId, "wallet.spreads": { $gte: Number(spreads.length) } }, 
             { $inc: { "wallet.spreads": -Number(spreads.length) } },
             { session: dbSession }
         );
+        if(result.matchedCount === 0) throw new ApiError(403, "Insufficient spreads balance");
 
         // Map Book ID
         const spreadConfig = spreads.map((spread) => ({ ...spread, bookId }));
@@ -174,7 +175,7 @@ const createBookInCustom = asyncHandler(async (request, response, next) => {
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -194,7 +195,13 @@ const createBookInAI = asyncHandler(async (request, response) => {
 
     // Get validated payload
     const { mode, title, authorName, prompt, spreadsCount, ageGroup, bookSize, spreadSize, 
-    textStyle, illustrationStyle, language, spreads } = validatePayload(createBookValidator, request.body) || {};   
+    textStyle, illustrationStyle, language, spreads } = validatePayload(createBookValidator, request.body) || {};
+
+    // Validate story prompt
+    const validationPrompt = promptGuideForStoryPromptValidation({ prompt });
+    const aiModel = llm.model.text["gemini-3.5-flash-lite"];
+    const validation = await llm.validateStoryPrompt(validationPrompt, aiModel);
+    if(!validation.isValid) throw new ApiError(400, "Please enter an idea related to a children's storybook");    
 
     // Validate spreads config (Content must be empty)
     spreads.forEach((spread, index) => {
@@ -230,11 +237,12 @@ const createBookInAI = asyncHandler(async (request, response) => {
         bookId = book._id;
 
         // Deduct spreads
-        await User.updateOne(
-            { _id: userId }, 
+        const result = await User.updateOne(
+            { _id: userId, "wallet.spreads": { $gte: Number(spreads.length) } }, 
             { $inc: { "wallet.spreads": -Number(spreads.length) } },
             { session: dbSession }
         );
+        if(result.matchedCount === 0) throw new ApiError(403, "Insufficient spreads balance");
 
         // Map Book ID
         const spreadConfig = spreads.map((spread) => ({ ...spread, bookId }));
@@ -248,7 +256,7 @@ const createBookInAI = asyncHandler(async (request, response) => {
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -741,7 +749,7 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -949,7 +957,7 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
