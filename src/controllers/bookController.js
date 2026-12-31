@@ -175,7 +175,7 @@ const createBookInCustom = asyncHandler(async (request, response, next) => {
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -256,7 +256,7 @@ const createBookInAI = asyncHandler(async (request, response) => {
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -749,7 +749,7 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -957,7 +957,7 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
