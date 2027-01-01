@@ -360,7 +360,16 @@ const promptGuideForCoverImage = ({ authorName, content, illustrationStyle, size
     Strict Constraints & Negative Directives:
     - Render ONLY the specified blurb text and "Written by ${authorName}".
     - Absolutely NO unreadable gibberish, NO messy placeholder scribbles, and NO speech bubbles.
-    - FLAT 2D ARTWORK ONLY: Do NOT generate a 3D book mockup, do NOT show a book sitting on a background or surface, do NOT draw a book spine, and do NOT add white borders or frames. The illustration must touch all 4 raw edges of the generated image.`;
+    - FLAT 2D ARTWORK ONLY: Do NOT generate a 3D book mockup, do NOT show a book sitting on a background or surface, do NOT draw a book spine, and do NOT add white borders or frames. The illustration must touch all 4 raw edges of the generated image.
+    
+    - STRICT QR CODE EXCLUSION:
+    - Do NOT generate, draw, render, imitate, or include any QR code, barcode, matrix code, or QR-like pattern anywhere in the illustration.
+    - Do NOT create any square-shaped arrangement of black and white modules, pixel patterns, grid patterns, or machine-readable codes.
+    - The bottom-right corner MUST remain completely clean and free of any QR-like graphics, patterns, text, or decorative elements.
+    - Do NOT reserve or draw a placeholder, white box, square frame, or empty QR container in this area.
+    - A real QR code will be added programmatically by the backend after image generation.
+    - The final illustration must contain NO QR code or QR-like visual elements whatsoever.    
+    `;
     return data;
 };
 
