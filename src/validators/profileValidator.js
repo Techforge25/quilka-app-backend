@@ -6,6 +6,7 @@ const fullNamePattern = /^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/;
 
 // Update info validator
 const updateInfoValidator = joi.object({
+    logo: joi.string().trim().uri().required().label("Logo"),
     fullName: joi.string().trim().min(2).max(60).pattern(fullNamePattern).required().label("Full name"),
 });
 
@@ -27,4 +28,9 @@ const supportEmailValidator = joi.object({
     body: joi.string().trim().required().min(50).max(5000).label("Body")
 });
 
-module.exports = { updateInfoValidator, updatePasswordValidator, supportEmailValidator };
+// Delete account validator
+const deleteAccountValidator = joi.object({
+    reason: joi.string().trim().required().min(3).max(2000).label("Reason")
+});
+
+module.exports = { updateInfoValidator, updatePasswordValidator, supportEmailValidator, deleteAccountValidator };

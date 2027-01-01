@@ -3,18 +3,23 @@ const ApiResponse = require("../utils/ApiResponse");
 const Package = require("../models/packageModel");
 const { emptyList } = require("../constants");
 const { getCache, setCache } = require("../redis/redisHelpers");
+const { applePay } = require("../service/apple-pay");
+const ApiError = require("../utils/ApiError");
 
 // Fetch packages
 const fetchPackages = asyncHandler(async (request, response) => {
-    const { page = 1, limit = 10 } = request.query;
+    const { page = 1, limit = 10, type = "spreads" } = request.query;
+    if(!["spreads", "regenerations"].includes(type)) throw new ApiError(400, "Invalid package type. Allowed types are `spreads`, `regenerations`");
 
     // Get from cache
-    const key = `packages:page:${page}:limit:${limit}`;
+    const key = `packages:page:${page}:limit:${limit}:type:${type}`;
     let packages = await getCache(key);
     if(!packages)
     {
         // Get from DB
         packages = await Package.aggregatePaginate([
+            // Match
+            { $match: { type } },
             // Sort
             { $sort: { createdAt: 1 } },
 
@@ -22,6 +27,9 @@ const fetchPackages = asyncHandler(async (request, response) => {
             {
                 $project: {
                     name: 1,
+                    type: 1,
+                    quantity: 1,
+                    productId: 1,
                     credits: 1,
                     price: 1,
                     description: 1,
@@ -39,4 +47,24 @@ const fetchPackages = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, packages, "Packages have been fetched"));
 });
 
-module.exports = { fetchPackages };
+// Fetch app store packages
+const fetchAppStorePackages = asyncHandler(async (request, response) => {
+    // Get from cache
+    const key = `packages:apple-app-store:spreads`;
+    let packages = await getCache(key);
+    if(!packages)
+    {
+        // Get from app store connect
+        packages = await applePay.fetchInAppProducts();
+        if(!packages || !Array.isArray(packages.data)) throw new ApiError(400, "Packages not found");
+
+        // Extract product IDs
+        packages = packages.data.map(package => package.attributes?.productId);
+        await setCache(key, packages, -1);
+    }
+
+    // Response
+    return response.status(200).json(new ApiResponse(200, packages, "App store packages have been fetched"));
+});
+
+module.exports = { fetchPackages, fetchAppStorePackages };

@@ -55,7 +55,7 @@ const googleAuthInit = passport.authenticate('google', {
 
 const googleAuthCallback = passport.authenticate('google', { 
     session: false, 
-    failureRedirect: `frontendDomain/login` 
+    failureRedirect: `https://quilkastories.com`
 });
 
 module.exports = { googleAuthInit, googleAuthCallback };

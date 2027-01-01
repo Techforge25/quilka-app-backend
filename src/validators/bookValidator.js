@@ -2,6 +2,11 @@ const joi = require("joi");
 const { allowedIllustrationStyles, allowedBookSizes, allowedIllustrationSizes, 
 allowedTextSizes, allowedSpreadSizes, allowedLanguages } = require("../constants");
 
+// Review credits validator
+const reviewCreditsValidator = joi.object({
+    selectedSpreads: joi.number().integer().required().min(1).positive().label("Selected spreads")
+});
+
 // Create book validator
 const createBookValidator = joi.object({
     // Book creation mode
@@ -10,7 +15,7 @@ const createBookValidator = joi.object({
     // Prompt key for AI mode
     prompt: joi.when("mode", {
         is: "AI",
-        then: joi.string().trim().required().max(1000),
+        then: joi.string().trim().required().min(3).max(1000),
         otherwise: joi.forbidden()
     }).label("Prompt"),
 
@@ -43,6 +48,20 @@ const createBookValidator = joi.object({
             aspectRatio: joi.string().trim().required().label("Aspect ratio")
         }).valid(...allowedIllustrationSizes).label("Illustration size"),
         textSize: joi.string().trim().required().valid(...allowedTextSizes).default("Small").label("Text size"),
+
+        // Text color
+        textColor: joi.when("mainLayoutName", {
+            is: "Full Spread Adventure",
+            then: joi.string().default("#000000"),
+            otherwise: joi.string().default("#211827")
+        }).label("Text color"),
+
+        // Text bg color
+        textBgColor: joi.when("mainLayoutName", {
+            is: "Full Spread Adventure",
+            then: joi.string().default("#FFFFFF70"),
+            otherwise: joi.string().default("#FFF0F0")
+        }).label("Text bg color")
     })).custom((value, helpers) => {
         const { spreadsCount } = helpers.state.ancestors[0];
         if(value.length !== spreadsCount) return helpers.error("any.invalid");
@@ -56,4 +75,4 @@ const uploadManualFrontOrCoverImageValidator = joi.object({
     url: joi.string().trim().required().uri().label("URL")
 });
 
-module.exports = { createBookValidator, uploadManualFrontOrCoverImageValidator };
+module.exports = { reviewCreditsValidator, createBookValidator, uploadManualFrontOrCoverImageValidator };

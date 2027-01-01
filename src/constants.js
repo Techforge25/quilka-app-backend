@@ -7,26 +7,16 @@ const isLocal = process.env.NODE_ENV === "local";
 // Super admin unique ID
 const superAdminId = String(process.env.SUPER_ADMIN_ID);
 
-// Dynamic frontend URL based on node environemnt
-let adminFrontendURL = null;
+// Dynamic frontend URLs based on node environment
+const environment = {
+    production: { adminFrontendURL: "https://quilka-admin-staging.vercel.app" },
+    staging: { adminFrontendURL: "https://quilka-admin-staging.vercel.app" },
+    local: { adminFrontendURL: "http://localhost:3000" }
+};
+const adminFrontendURL = environment[process.env.NODE_ENV].adminFrontendURL;
 
-// Production
-if(isProduction)
-{
-    adminFrontendURL = "https://quilka-admin-staging.vercel.app";
-}
-
-// Staging
-if(isStaging)
-{
-    adminFrontendURL = "https://quilka-admin-staging.vercel.app";
-}
-
-// Local
-if(isLocal)
-{
-    adminFrontendURL = "http://localhost:3000";
-}
+// Website URL
+const websiteURL = "https://quilkastories.com";
 
 // Cors options
 const corsOptions = {
@@ -144,12 +134,25 @@ const consumptionType = {
     frontAndCover: allowedTokenConsumptionTypes[4]
 }
 
+// Token states
+const tokenState = {
+    expired: "EXPIRED",
+    invalid: "INVALID",
+    missing: "MISSING",
+    unknown: "UNKNOWN"
+};
+
+// Token types
+const tokenTypes = ["access", "refresh"];
+
 module.exports = {
     port,
     isProduction,
     isStaging,
     isLocal,
+    environment,
     adminFrontendURL,
+    websiteURL,
     superAdminId,
     corsOptions,
     cookieOptions,
@@ -161,5 +164,7 @@ module.exports = {
     allowedSpreadSizes,
     allowedLanguages,
     allowedTokenConsumptionTypes,
-    consumptionType
+    consumptionType,
+    tokenState,
+    tokenTypes
 };

@@ -16,6 +16,7 @@ const { deleteMultiCaches } = require("../redis/redisHelpers");
 const { saveTokenConsumption } = require("../utils/saveTokenConsumption");
 const { consumptionType } = require("../constants");
 const { computeImageGenerationCost } = require("../utils/costComputation");
+const User = require("../models/userModel");
 
 // Create illustration
 const createIllustration = asyncHandler(async (request, response, next) => {
@@ -94,12 +95,10 @@ const regenerateIllustraton = asyncHandler(async (request, response) => {
     const { bookId } = request.params;
     const { book, spread, previousReferenceImages } = request.payload;
 
-    // Find regenerations
-    const regeneration = await Regeneration.findOne({ userId, bookId });
-
-    // Validate
-    if(!regeneration) throw new ApiError(404, "Regenerations not found for this book");
-    if(regeneration.limit <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
+    // Validate regenerations
+    const user = await User.findById(userId).select("-_id wallet");
+    if(!user) throw new ApiError(404, "User not found");
+    if(user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
 
     // Generate dynamic prompt
     const prompt = promptGuideForIllustration({
@@ -136,9 +135,18 @@ const regenerateIllustraton = asyncHandler(async (request, response) => {
         // Save to db
         spread.illustrationURL = illustrationURL;
         await spread.save({ session: dbSession });
-        await Regeneration.updateOne(
-            { userId, bookId, limit: { $gt: 0 } },
-            { $inc: { limit: -1, used: 1 } },
+
+        // Deduct regeneration
+        await User.updateOne(
+            { _id: userId }, 
+            { $inc: { "wallet.regenerations": -1 } },
+            { session: dbSession }
+        );
+
+        // Mark regeneration usage
+        await Book.updateOne(
+            { _id: bookId, userId },
+            { $inc: { regenerationsUsed: 1 } },
             { session: dbSession }
         );
 
@@ -148,7 +156,7 @@ const regenerateIllustraton = asyncHandler(async (request, response) => {
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -161,7 +169,7 @@ const regenerateIllustraton = asyncHandler(async (request, response) => {
     // Payload
     const payload = {
         illustration: illustrationURL, 
-        regenerations: regeneration.limit -1
+        regenerations: user.wallet.regenerations -1
     };
 
     // Response
@@ -284,12 +292,10 @@ const regenerateWithCustomPrompt = asyncHandler(async (request, response) => {
     const { bookId } = request.params;
     const { book, spread, customPrompt, referenceImageURL, previousReferenceImages } = request.payload;
 
-    // Find regenerations
-    const regeneration = await Regeneration.findOne({ userId, bookId });
-
-    // Validate
-    if(!regeneration) throw new ApiError(404, "Regenerations not found for this book");
-    if(regeneration.limit <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");    
+    // Validate regenerations
+    const user = await User.findById(userId).select("-_id wallet");
+    if(!user) throw new ApiError(404, "User not found");
+    if(user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue"); 
 
     // Generate dynamic prompt
     const prompt = promptGuideForIllustration({
@@ -326,9 +332,18 @@ const regenerateWithCustomPrompt = asyncHandler(async (request, response) => {
         // Save to db
         spread.illustrationURL = illustrationURL;
         await spread.save({ session: dbSession });
-        await Regeneration.updateOne(
-            { userId, bookId, limit: { $gt: 0 } },
-            { $inc: { limit: -1, used: 1 } },
+
+        // Deduct regeneration
+        await User.updateOne(
+            { _id: userId }, 
+            { $inc: { "wallet.regenerations": -1 } },
+            { session: dbSession }
+        );
+
+        // Mark regeneration usage
+        await Book.updateOne(
+            { _id: bookId, userId },
+            { $inc: { regenerationsUsed: 1 } },
             { session: dbSession }
         );
 
@@ -338,7 +353,7 @@ const regenerateWithCustomPrompt = asyncHandler(async (request, response) => {
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -351,7 +366,7 @@ const regenerateWithCustomPrompt = asyncHandler(async (request, response) => {
     // Payload
     const payload = {
         illustration: illustrationURL,
-        regenerations: regeneration.limit -1
+        regenerations: user.wallet.regenerations -1
     };
 
     // Response

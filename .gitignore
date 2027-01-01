@@ -84,6 +84,9 @@ web_modules/
 .env.staging
 .env*
 
+# certificates
+# certificates/
+
 # parcel-bundler cache (https://parceljs.org/)
 .cache
 .parcel-cache

@@ -10,7 +10,6 @@ const { promptGuideForTextGeneration, promptGuideForTextRegeneration,
 promptGuideForCustomStoryRefinement } = require("../utils/promptGuide");
 const llm = require("../service/llmService");
 const { allowedTextSizes, consumptionType } = require("../constants");
-const Regeneration = require("../models/regenerationModel");
 const { startSession } = require("mongoose");
 const { customStoryRefinementValidator, updateStoryValidator, newStoryValidator } = require("../validators/storyValidator");
 const Spread = require("../models/spreadModel");
@@ -20,9 +19,10 @@ const { getNotFoundKey } = require("../utils/redisKeys");
 const { markNotFoundCache } = require("../utils/markNotFoundCache");
 const { saveTokenConsumption } = require("../utils/saveTokenConsumption");
 const { computeTextGenerationCost } = require("../utils/costComputation");
+const User = require("../models/userModel");
 
-// Generate story with AI
-const generateStoryTextWithAI = asyncHandler(async (request, response, next) => {
+// Validate generate story text with AI middleware
+const validateGenerateStoryTextWithAI = asyncHandler(async (request, response, next) => {
     const userId = request.user._id;
 
     // Sanitize book ID
@@ -42,13 +42,19 @@ const generateStoryTextWithAI = asyncHandler(async (request, response, next) => 
     if(book.draftStage !== 1) throw new ApiError(403, "The story generation with AI cannot be proceeded while the book is not in draft stage 1");
     if(book.mode !== "AI") throw new ApiError(400, "To generate story with AI, the book 'mode' must be an AI");
 
+    // Forward
+    request.payload = { userId, bookId, book, spreads, aiModel };
+    return next();
+}); 
+
+// Generate story with AI
+const generateStoryTextWithAI = asyncHandler(async (request, response, next) => {
+    // Get metadata from previous middleware
+    const { userId, bookId, book, spreads, aiModel } = request.payload;
+
     // Determine first time generation or regeneration
     const isFirstTime = spreads.every(spread => spread.content === null);
-    if(!isFirstTime)
-    {
-        request.payload = { book, spreads };
-        return next();
-    }
+    if(!isFirstTime) return next();
 
     // Extract total story characters limit
     const totalStoryCharactersLimit = spreads.reduce((acc, spread) => acc + spread.characterLimit, 0);
@@ -62,7 +68,6 @@ const generateStoryTextWithAI = asyncHandler(async (request, response, next) => 
         totalCharacters: totalStoryCharactersLimit,
         spreads
     });
-    const aiModel = llm.model.text["gemini-3.5-flash-lite"];
 
     // Generate story
     const output = await llm.generateStoryText(dynamicPrompt, aiModel);
@@ -76,6 +81,7 @@ const generateStoryTextWithAI = asyncHandler(async (request, response, next) => 
 
     // Split AI generated content into spreads
     const spreadContents = aiContent.split("spread break").map(content => content.trim());
+    if(spreadContents.length !== spreads.length) throw new ApiError(400, "AI generated an invalid number of spreads");
 
     // Validate each spread content
     spreadContents.forEach((content, index) => {
@@ -113,17 +119,13 @@ const generateStoryTextWithAI = asyncHandler(async (request, response, next) => 
 
 // Regenerate story text with AI
 const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
-    // Get metadata
-    const userId = request.user._id;
-    const { bookId } = request.params;
-    const { book, spreads } = request.payload;
+    // Get metadata from previous middleware
+    const { userId, bookId, book, spreads, aiModel } = request.payload;
 
-    // Find regenerations
-    const regeneration = await Regeneration.findOne({ userId, bookId });
-
-    // Validate
-    if(!regeneration) throw new ApiError(404, "Regenerations not found for this book");
-    if(regeneration.limit <= 0) throw new ApiError(403, "You've reached your story regeneration limit. Please purchase more to continue");
+    // Validate regenerations
+    const user = await User.findById(userId).select("-_id wallet");
+    if(!user) throw new ApiError(404, "User not found");
+    if(user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
 
     // Extract total story characters limit
     const totalStoryCharactersLimit = spreads.reduce((acc, spread) => acc + spread.characterLimit, 0);
@@ -138,7 +140,6 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
         spreads,
         previousStory: spreads.map(spread => spread.content?.trim()).join(" ")
     });
-    const aiModel = llm.model.text["gemini-3.5-flash-lite"];
 
     // Generate story
     const output = await llm.generateStoryText(dynamicPrompt, aiModel);
@@ -152,6 +153,7 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
 
     // Split AI generated content into spreads
     const spreadContents = aiContent.split("spread break").map(content => content.trim());
+    if(spreadContents.length !== spreads.length) throw new ApiError(400, "AI generated an invalid number of spreads");
 
     // Validate each spread content
     spreadContents.forEach((content, index) => {
@@ -178,12 +180,19 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
         }));
 
         // Save generated content to spreads
-        await Spread.bulkWrite(bulkOperations, { session: dbSession });      
+        await Spread.bulkWrite(bulkOperations, { session: dbSession });
 
-        // Update regeneration limit
-        await Regeneration.updateOne(
-            { userId, bookId, limit: { $gt: 0 } },
-            { $inc: { limit: -1, used: 1 } },
+        // Mark regeneration usage
+        await Book.updateOne(
+            { _id: bookId, userId },
+            { $inc: { regenerationsUsed: 1 } },
+            { session: dbSession }
+        );
+
+        // Deduct regeneration
+        await User.updateOne(
+            { _id: userId, "wallet.regenerations": { $gte: 1 } },
+            { $inc: { "wallet.regenerations": -1 } },
             { session: dbSession }
         );
         
@@ -193,7 +202,7 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -205,7 +214,7 @@ const regenerateStoryTextwithAI = asyncHandler(async (request, response) => {
 
     // Payload
     const payload = {
-        regenerations: regeneration.limit -1,
+        regenerations: user.wallet.regenerations -1,
         bookId: book._id,
         spreads: spreads.map((spread, index) => ({ spreadId: spread._id, content: spreadContents[index] }))
     };
@@ -315,10 +324,9 @@ const refineStoryWithAI = asyncHandler(async (request, response) => {
     const { instruction } = validatePayload(customStoryRefinementValidator, request.body) || {};
 
     // Find book, spreads and regeneration
-    const [book, spreads, regeneration] = await Promise.all([
+    const [book, spreads] = await Promise.all([
         Book.findById(bookId),
         Spread.find({ bookId }).select("content characterLimit").sort({ _id: 1 }),
-        Regeneration.findOne({ userId, bookId })
     ]);
 
     // Validate book
@@ -327,9 +335,10 @@ const refineStoryWithAI = asyncHandler(async (request, response) => {
     if(book.status !== "draft") throw new ApiError(403, "You cannot refine story content while the book is not in draft state");
     if(book.draftStage !== 1) throw new ApiError(403, "You cannot refine story content while the book is not in draft stage 1");
 
-    // Validate regeneration
-    if(!regeneration) throw new ApiError(404, "Regenerations not found for this book");
-    if(regeneration.limit <= 0) throw new ApiError(403, "You've reached your story regeneration limit. Please purchase more to continue");
+    // Validate regenerations
+    const user = await User.findById(userId).select("-_id wallet");
+    if(!user) throw new ApiError(404, "User not found");
+    if(user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
 
     // Get dynamic prompt for custom story refinement
     const dynamicPrompt = promptGuideForCustomStoryRefinement({ 
@@ -364,18 +373,41 @@ const refineStoryWithAI = asyncHandler(async (request, response) => {
         if(content.length > spreads[index].characterLimit) throw new ApiError(400, `Character limit exceeded for Spread ${spreadNo}`);
     });
 
-    // Update regeneration limit
-    await Regeneration.updateOne(
-        { userId, bookId, limit: { $gt: 0 } },
-        { $inc: { limit: -1, used: 1 } },
-    );
+    // Database transaction
+    const dbSession = await startSession();
+    try
+    {
+        await dbSession.withTransaction(async () => {
+            // Deduct regenerations
+            await User.updateOne(
+                { _id: userId, "wallet.regenerations": { $gte: 1 } }, 
+                { $inc: { "wallet.regenerations": -1 } },
+                { session: dbSession }
+            );
+
+            // Mark regeneration usage
+            await Book.updateOne(
+                { _id: bookId, userId },
+                { $inc: { regenerationsUsed: 1 } },
+                { session: dbSession }
+            );
+        });
+    } 
+    catch(error) 
+    {
+        throw error;
+    } 
+    finally 
+    {
+        await dbSession.endSession();
+    }   
 
     // Delete cache
     await deleteMultiCaches(`books:${bookId}*`, `books:${userId}*`, `users:${userId}*`);
 
     // Payload
     const payload = {
-        regenerations: regeneration.limit - 1, 
+        regenerations: user.wallet.regenerations - 1,
         originalVersion: spreads.map(spread => spread.content.trim()).join(" "),
         newVersion: aiContent.split("spread break").join(" "),
         spreads: aiContent.split("spread break").map((c, index) => ({ spreadId: spreads[index]._id, spreadContent: c  }))
@@ -593,5 +625,6 @@ const finalizeIllustrationPhase = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, null, "Illustration has been finalized"));
 });
 
-module.exports = { generateStoryTextWithAI, regenerateStoryTextwithAI, viewStoryContent, useNewStoryVersion, updateStory,
-refineStoryWithAI, updateStoryWithSpreadTextSize, finalizeTextPhase, finalizeIllustrationPhase };
+module.exports = { validateGenerateStoryTextWithAI,generateStoryTextWithAI, regenerateStoryTextwithAI, 
+viewStoryContent, useNewStoryVersion, updateStory, refineStoryWithAI, updateStoryWithSpreadTextSize, 
+finalizeTextPhase, finalizeIllustrationPhase };

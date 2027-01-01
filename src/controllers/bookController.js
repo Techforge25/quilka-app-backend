@@ -3,22 +3,107 @@ const ApiResponse = require("../utils/ApiResponse");
 const ApiError = require("../utils/ApiError");
 const asyncHandler = require("../utils/asyncHandler");
 const validatePayload = require("../utils/validatePayload");
-const { createBookValidator, uploadManualFrontOrCoverImageValidator } = require("../validators/bookValidator");
+const { createBookValidator, uploadManualFrontOrCoverImageValidator, reviewCreditsValidator } = require("../validators/bookValidator");
 const { isValidObjectId, startSession } = require("mongoose");
 const convertToMongoId = require("../utils/convertToMongoId");
 const { emptyList, consumptionType } = require("../constants");
 const llm = require("../service/llmService");
-const { promptGuideForCoverImage, promptGuideForFrontImage } = require("../utils/promptGuide");
+const { promptGuideForCoverImage, promptGuideForFrontImage, promptGuideForStoryPromptValidation } = require("../utils/promptGuide");
 const { uploadToCloudinary } = require("../utils/cloudinary");
 const Spread = require("../models/spreadModel");
-const Regeneration = require("../models/regenerationModel");
 const { customPromptValidatorForFrontAndCover } = require("../validators/illustrationValidator");
-const { getCache, setCache, deleteCacheByPattern, deleteMultiCaches } = require("../redis/redisHelpers");
+const { getCache, setCache, deleteMultiCaches } = require("../redis/redisHelpers");
 const { redis } = require("../redis/connection");
 const { markNotFoundCache } = require("../utils/markNotFoundCache");
 const { getNotFoundKey } = require("../utils/redisKeys");
 const { saveTokenConsumption } = require("../utils/saveTokenConsumption");
 const { computeImageGenerationCost } = require("../utils/costComputation");
+const generateQRCode = require("../utils/generateQRCode");
+const User = require("../models/userModel");
+const Package = require("../models/packageModel");
+const FreeCredit = require("../models/freeCreditModel");
+
+// Review credits
+const reviewCredits = asyncHandler(async (request, response, next) => {
+    const userId = request.user._id;
+
+    // Sanitize payload
+    const { selectedSpreads } = validatePayload(reviewCreditsValidator, request.body) || {};
+
+    // Fetch available spreads from cache
+    const key = `users:${userId}:spreads`;
+    let availableSpreads = await getCache(key);
+    if(!availableSpreads)
+    {
+        // Get from DB
+        const user = await User.findById(userId).select("-_id wallet.spreads").lean();
+        if(!user) throw new ApiError(404, "Wallet not found associated with this account");
+        availableSpreads = user.wallet.spreads;
+        await setCache(key, availableSpreads, 5);
+    }
+
+    // Pass to recommended package controller
+    if(availableSpreads < selectedSpreads)
+    {
+        request.payload = { availableSpreads, selectedSpreads };
+        return next();
+    }
+
+    // Payload
+    const payload = {
+        recommended: false,
+        selectedSpreads,
+        availableSpreads,
+        remainingSpreadsAfterThisBook: availableSpreads - selectedSpreads
+    };
+
+    // Response
+    return response.status(200).json(new ApiResponse(200, payload, "Credits review info has been fetched"));
+});
+
+// Recommend package
+const recommendPackage = asyncHandler(async (request, response) => {
+    // Get metadata
+    const { availableSpreads, selectedSpreads } = request.payload;
+
+    // Get packages from cache & free credits
+    let [packages, freeCredits] = await Promise.all([
+        getCache("packages"),
+        getCache("freeCredits")
+    ]);
+   
+    // Get packages from DB
+    if(!packages)
+    {
+        packages = await Package.find({ type: "spreads" }).select("productId name quantity").sort("quantity").lean();
+        await setCache("packages", packages, 60 * 24);
+    }
+    if(!packages.length) throw new ApiError(404, "No recommended package found");
+
+    // Get free credits from DB
+    if(!freeCredits)
+    {
+        freeCredits = await FreeCredit.findOne({}).select("credits").lean();
+        if(!freeCredits) throw new ApiError(404, "Free regeneration credits allowance not found");
+        await setCache("freeCredits", freeCredits, 60 * 24 * 7);
+    }
+
+    // Calculate spreads needed
+    const neededSpreads = selectedSpreads - availableSpreads;
+
+    // Payload
+    const payload = {
+        recommended: true,
+        recommendedPackage: packages.find(package => package.quantity >= neededSpreads),
+        selectedSpreads,
+        availableSpreads,
+        neededSpreads,
+        freeCredits: freeCredits.credits
+    };
+
+    // Response
+    return response.status(200).json(new ApiResponse(200, payload, "Credits review info has been fetched"));
+});
 
 // Create book in custom
 const createBookInCustom = asyncHandler(async (request, response, next) => {
@@ -27,6 +112,11 @@ const createBookInCustom = asyncHandler(async (request, response, next) => {
     // Get validated payload
     const { mode, title, authorName, spreadsCount, ageGroup, bookSize, spreadSize, 
     textStyle, illustrationStyle, language, spreads } = validatePayload(createBookValidator, request.body) || {};
+
+    // Validate spreads
+    const user = await User.findById(userId).select("wallet");
+    if(!user) throw new ApiError(404, "User not found");
+    if(user.wallet.spreads < spreads.length) throw new ApiError(403, "You've reached your spreads limit. Please purchase more to continue");
 
     // Pass to AI
     if(mode === "AI") return next();
@@ -59,15 +149,25 @@ const createBookInCustom = asyncHandler(async (request, response, next) => {
             textStyle,
             illustrationStyle,
             language,
+            status: "draft",
+            draftStage: 1
         }], { session: dbSession });
         if(!book) throw new ApiError(500, "Failed to create book in Custom Mode");
         bookId = book._id;
+
+        // Deduct spreads
+        const result = await User.updateOne(
+            { _id: userId, "wallet.spreads": { $gte: Number(spreads.length) } }, 
+            { $inc: { "wallet.spreads": -Number(spreads.length) } },
+            { session: dbSession }
+        );
+        if(result.matchedCount === 0) throw new ApiError(403, "Insufficient spreads balance");
 
         // Map Book ID
         const spreadConfig = spreads.map((spread) => ({ ...spread, bookId }));
 
         // Create spreads
-        await Spread.insertMany(spreadConfig, { session: dbSession });        
+        await Spread.insertMany(spreadConfig, { session: dbSession });
 
         // Commit transaction
         await dbSession.commitTransaction();
@@ -75,7 +175,7 @@ const createBookInCustom = asyncHandler(async (request, response, next) => {
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -96,6 +196,12 @@ const createBookInAI = asyncHandler(async (request, response) => {
     // Get validated payload
     const { mode, title, authorName, prompt, spreadsCount, ageGroup, bookSize, spreadSize, 
     textStyle, illustrationStyle, language, spreads } = validatePayload(createBookValidator, request.body) || {};
+
+    // Validate story prompt
+    const validationPrompt = promptGuideForStoryPromptValidation({ prompt });
+    const aiModel = llm.model.text["gemini-3.5-flash-lite"];
+    const validation = await llm.validateStoryPrompt(validationPrompt, aiModel);
+    if(!validation.isValid) throw new ApiError(400, "Please enter an idea related to a children's storybook");    
 
     // Validate spreads config (Content must be empty)
     spreads.forEach((spread, index) => {
@@ -123,10 +229,20 @@ const createBookInAI = asyncHandler(async (request, response) => {
             spreadSize,
             textStyle,
             illustrationStyle,
-            language
+            language,
+            status: "draft",
+            draftStage: 1
         }], { session: dbSession });
         if(!book) throw new ApiError(500, "Failed to create book in AI Mode");
         bookId = book._id;
+
+        // Deduct spreads
+        const result = await User.updateOne(
+            { _id: userId, "wallet.spreads": { $gte: Number(spreads.length) } }, 
+            { $inc: { "wallet.spreads": -Number(spreads.length) } },
+            { session: dbSession }
+        );
+        if(result.matchedCount === 0) throw new ApiError(403, "Insufficient spreads balance");
 
         // Map Book ID
         const spreadConfig = spreads.map((spread) => ({ ...spread, bookId }));
@@ -140,7 +256,7 @@ const createBookInAI = asyncHandler(async (request, response) => {
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -368,18 +484,18 @@ const viewBookContent = asyncHandler(async (request, response) => {
                 }
             },
 
-            // Lookup regenerations
+            // Lookup user
             {
                 $lookup: {
-                    from: "regenerations",
-                    localField: "_id",
-                    foreignField: "bookId",
-                    as: "regeneration"
+                    from: "users",
+                    localField: "userId",
+                    foreignField: "_id",
+                    as: "user"
                 }
             },
             
             // Unwind
-            { $unwind: { path: "$regeneration", preserveNullAndEmptyArrays: true } },
+            { $unwind: { path: "$user", preserveNullAndEmptyArrays: true } },
 
             // Add fields to calculate total story characters & illustration
             {
@@ -391,7 +507,7 @@ const viewBookContent = asyncHandler(async (request, response) => {
                         spreads: "$spreadsCount",
                         pages: { $multiply: ["$spreadsCount", 2] },
                     },
-                    regenerations: "$regeneration.limit"
+                    regenerations: "$user.wallet.regenerations"
                 }
             },
 
@@ -517,6 +633,9 @@ const createFrontAndCoverImages = asyncHandler(async (request, response, next) =
     const llmResponse = await llm.generateFrontAndCoverImages(frontPrompt, coverPrompt, aiModel, previousReferenceImages);
     const { frontImageBuffer, coverImageBuffer, frontCandidatesTokensDetails, coverCandidatesTokensDetails } = llmResponse;
 
+    // Generate QR code
+    const finalCoverImage = await generateQRCode(coverImageBuffer);
+
     // Compute image generation cost for front and cover combine
     const candidatesTokensDetails = [...frontCandidatesTokensDetails, ...coverCandidatesTokensDetails];
     const { usage, costing } = computeImageGenerationCost(aiModel, { ...llmResponse, candidatesTokensDetails });
@@ -527,7 +646,7 @@ const createFrontAndCoverImages = asyncHandler(async (request, response, next) =
     // Upload to cloudinary from illustration pipeline
     const [uploadFront, uploadCover] = await Promise.all([
         uploadToCloudinary(frontImageBuffer),
-        uploadToCloudinary(coverImageBuffer)
+        uploadToCloudinary(finalCoverImage)
     ]);
     if(!uploadFront) throw new ApiError(500, "Failed to upload front image to cloudinary");
     if(!uploadCover) throw new ApiError(500, "Failed to upload cover image to cloudinary");
@@ -555,10 +674,10 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
     const { bookId } = request.params;    
     const { book, storyContent, previousReferenceImages } = request.payload;
 
-    // Find regenerations
-    const regeneration = await Regeneration.findOne({ userId, bookId });
-    if(!regeneration) throw new ApiError(404, "Regenerations not found for this book");
-    if(regeneration.limit <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
+    // Validate regenerations
+    const user = await User.findById(userId).select("-_id wallet");
+    if(!user) throw new ApiError(404, "User not found");
+    if(user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
 
     // Prompt for front image
     const frontPrompt = promptGuideForFrontImage({
@@ -581,6 +700,9 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
     const llmResponse = await llm.generateFrontAndCoverImages(frontPrompt, coverPrompt, aiModel, previousReferenceImages);
     const { frontImageBuffer, coverImageBuffer, frontCandidatesTokensDetails, coverCandidatesTokensDetails } = llmResponse;
 
+    // Generate QR code
+    const finalCoverImage = await generateQRCode(coverImageBuffer);    
+
     // Compute image generation cost for front and cover combine
     const candidatesTokensDetails = [...frontCandidatesTokensDetails, ...coverCandidatesTokensDetails];
     const { usage, costing } = computeImageGenerationCost(aiModel, { ...llmResponse, candidatesTokensDetails });
@@ -591,7 +713,7 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
     // Upload to cloudinary from illustration pipeline
     const [uploadFront, uploadCover] = await Promise.all([
         uploadToCloudinary(frontImageBuffer),
-        uploadToCloudinary(coverImageBuffer)
+        uploadToCloudinary(finalCoverImage)
     ]);
     if(!uploadFront) throw new ApiError(500, "Failed to upload front image to cloudinary");
     if(!uploadCover) throw new ApiError(500, "Failed to upload cover image to cloudinary");
@@ -600,19 +722,24 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
     const frontUrl = uploadFront.secure_url;
     const coverUrl = uploadCover.secure_url;
 
-    // Save to db
-    book.frontImage = frontUrl;
-    book.backImage = coverUrl;
-
     // Start transactional queries
     const dbSession = await startSession();
     try
     {
         dbSession.startTransaction();
-        await book.save({ session: dbSession });
-        await Regeneration.updateOne(
-            { userId, bookId, limit: { $gt: 0 } },
-            { $inc: { limit: -1, used: 1 } },
+        await Book.updateOne(
+            { _id: bookId, userId },
+            { 
+                $set: { frontImage: frontUrl, backImage: coverUrl }, 
+                $inc: { regenerationsUsed: 1 } 
+            },
+            { session: dbSession }
+        );
+
+        // Deduct regenerations
+        await User.updateOne(
+            { _id: userId }, 
+            { $inc: { "wallet.regenerations": -1 } },
             { session: dbSession }
         );
 
@@ -622,7 +749,7 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -631,7 +758,7 @@ const regenerateFrontAndCoverImages = asyncHandler(async (request, response) => 
 
     // Payload
     const payload = {
-        regenerations: regeneration.limit -1,
+        regenerations: user.wallet.regenerations -1,
         frontUrl,
         coverUrl
     };
@@ -708,6 +835,9 @@ const createFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request, res
     const llmResponse = await llm.generateFrontOrCoverImageWithCustomPrompt(dynamicPrompt, aiModel, previousReferenceImages, referenceImageURL);
     const { imageBuffer } = llmResponse;
 
+    // Generate QR code for cover
+    const finalImageBuffer = type === "front" ? imageBuffer : await generateQRCode(imageBuffer);
+
     // Compute image generation cost
     const { usage, costing } = computeImageGenerationCost(aiModel, llmResponse);
     
@@ -715,7 +845,7 @@ const createFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request, res
     await saveTokenConsumption(userId, bookId, aiModel, consumptionType[type], 0, usage, costing);
 
     // Upload to cloudinary from illustration pipeline
-    const uploadResult = await uploadToCloudinary(imageBuffer);
+    const uploadResult = await uploadToCloudinary(finalImageBuffer);
     if(!uploadResult) throw new ApiError(500, "Failed to upload image to cloudinary");
 
     // Set dynamic keys for json payload
@@ -748,10 +878,10 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
     const { bookId } = request.params;
     const { type, customPrompt, referenceImageURL, previousReferenceImages, book } = request.payload;
 
-    // Find regenerations
-    const regeneration = await Regeneration.findOne({ userId, bookId });
-    if(!regeneration) throw new ApiError(404, "Regenerations not found for this book");
-    if(regeneration.limit <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
+    // Validate regenerations
+    const user = await User.findById(userId).select("-_id wallet");
+    if(!user) throw new ApiError(404, "User not found");
+    if(user.wallet.regenerations <= 0) throw new ApiError(403, "You've reached your regeneration limit. Please purchase more to continue");
 
     // Dynamic prompt
     let dynamicPrompt = null;
@@ -780,6 +910,9 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
     const llmResponse = await llm.generateFrontOrCoverImageWithCustomPrompt(dynamicPrompt, aiModel, previousReferenceImages, referenceImageURL);
     const { imageBuffer } = llmResponse;
 
+    // Generate QR code for cover
+    const finalImageBuffer = type === "front" ? imageBuffer : await generateQRCode(imageBuffer);
+
     // Compute image generation cost
     const { usage, costing } = computeImageGenerationCost(aiModel, llmResponse);
     
@@ -787,11 +920,11 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
     await saveTokenConsumption(userId, bookId, aiModel, consumptionType[type], 0, usage, costing);
 
     // Upload to cloudinary from illustration pipeline
-    const uploadResult = await uploadToCloudinary(imageBuffer);
+    const uploadResult = await uploadToCloudinary(finalImageBuffer);
     if(!uploadResult) throw new ApiError(500, "Failed to upload image to cloudinary");
 
     // Set dynamic keys for json payload
-    const payload = { regenerations: regeneration.limit -1 };
+    const payload = { regenerations: user.wallet.regenerations -1 };
     if(type === "front")
     {
         payload.frontUrl = uploadResult.secure_url;
@@ -802,6 +935,7 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
         payload.coverUrl = uploadResult.secure_url;
         book.backImage = uploadResult.secure_url;
     }
+    book.regenerationsUsed += 1;
 
     // Start transactional queries
     const dbSession = await startSession();
@@ -809,9 +943,11 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
     {
         dbSession.startTransaction();
         await book.save({ session: dbSession });
-        await Regeneration.updateOne(
-            { userId, bookId, limit: { $gt: 0 } },
-            { $inc: { limit: -1, used: 1 } },
+
+        // Deduct regenerations
+        await User.updateOne(
+            { _id: userId },
+            { $inc: { "wallet.regenerations": -1 } },
             { session: dbSession }
         );
 
@@ -821,7 +957,7 @@ const regenerateFrontOrCoverImageWithCustomPrompt = asyncHandler(async (request,
     catch(error)
     {
         await dbSession.abortTransaction();
-        throw new ApiError(500, error.message);
+        throw error;
     }
     finally
     {
@@ -940,7 +1076,7 @@ const uploadManualFrontOrCoverImage = asyncHandler(async (request, response) => 
     return response.status(200).json(new ApiResponse(200, null, `Book ${type} image has been uploaded`));
 });
 
-module.exports = { createBookInCustom, createBookInAI, fetchMyBooks, viewBook, viewBookContent, 
-createFrontAndCoverImages, regenerateFrontAndCoverImages, createFrontOrCoverImageWithCustomPrompt, 
-regenerateFrontOrCoverImageWithCustomPrompt, publishBook, fetchFrontAndBackImages, 
-uploadManualFrontOrCoverImage };
+module.exports = { reviewCredits, recommendPackage, createBookInCustom, createBookInAI, fetchMyBooks, 
+viewBook, viewBookContent, createFrontAndCoverImages, regenerateFrontAndCoverImages, 
+createFrontOrCoverImageWithCustomPrompt, regenerateFrontOrCoverImageWithCustomPrompt, 
+publishBook, fetchFrontAndBackImages, uploadManualFrontOrCoverImage };
