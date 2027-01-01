@@ -1,5 +1,10 @@
 const ApiError = require("./ApiError");
 
+// Get cover dimensions
+const getCoverDimensions = (size) => {
+    const [width, height] = size.split("x").map(value => Number(value.trim()));
+    return { width, height };
+};
 
 // Prompt guide for story prompt validation
 const promptGuideForStoryPromptValidation = ({ prompt }) => {
@@ -279,13 +284,18 @@ const promptGuideForIllustration = ({ content, illustrationStyle, size, aspectRa
 
 // Prompt for front image
 const promptGuideForFrontImage = ({ bookTitle, content, illustrationStyle, size }) => {
+    const { width, height } = getCoverDimensions(size);
+
     const data = `A flat, borderless, full-bleed 2D digital illustration of a single-page children's picture book FRONT COVER in ${illustrationStyle} style for the book titled "${bookTitle}".
 
-    Canvas Size & Single-Page Orientation Logic:
-    - Full Spread Reference Size: ${size}.
-    - Target Output Dimensions: Calculate the exact canvas ratio by taking the width of (${size}) DIVIDED BY 2, keeping the exact height of (${size}).
-    - This represents ONE single closed cover page (half the width of the full spread ${size}), rendered in a strict vertical/single-page orientation.
-    - 100% Edge-to-Edge Viewport: The illustration must completely fill the entire output image frame from top-to-bottom and left-to-right. Zero outer margins, zero padding, and zero background space outside the cover.
+    Canvas Size & Single-Page Orientation Logic (STRICT & HIGHEST PRIORITY):
+    - Target Output Width: Exactly ${width}px.
+    - Target Output Height: Exactly ${height}px.
+    - Maintain the exact aspect ratio of ${width}:${height}.
+    - This represents ONE complete individual front cover page.
+    - The front cover must maintain the same dimensions and orientation as the back cover.
+    - Do NOT divide the width by 2.
+    - Fill the entire canvas edge-to-edge without white space, padding, borders, or margins.
 
     Front Cover Typography & Layout:
     - Prominent Book Title: Render the exact text "${bookTitle}" prominently at the top-to-center area.
@@ -307,6 +317,8 @@ const promptGuideForFrontImage = ({ bookTitle, content, illustrationStyle, size 
 
 // Prompt for cover image
 const promptGuideForCoverImage = ({ authorName, content, illustrationStyle, size }) => {
+    const { width, height } = getCoverDimensions(size);
+    
     const data = `
     A flat, borderless, full-bleed 2D digital illustration of a single-page children's picture book BACK COVER in ${illustrationStyle} style matching the story world of:
     ${content}
@@ -322,10 +334,13 @@ const promptGuideForCoverImage = ({ authorName, content, illustrationStyle, size
     - Ensure the artwork fills the entire canvas without borders, frames, margins, or mockup elements.
 
     Canvas Size & Single-Page Orientation Logic (STRICT & HIGHEST PRIORITY):
-    - Full Spread Reference Size: ${size}.
-    - Target Output Dimensions: Calculate the exact canvas ratio by taking the width of (${size}) DIVIDED BY 2, keeping the exact height of (${size}).
-    - This represents ONE single back cover page ( strictly half the width of the full spread ${size}), rendered as a single-page layout.
-    - 100% Edge-to-Edge Viewport: The illustration must completely fill the entire output image frame from edge to edge. Zero outer margins, zero padding, and zero background space outside the cover.
+    - Target Output Width: Exactly ${width}px.
+    - Target Output Height: Exactly ${height}px.
+    - Maintain the exact aspect ratio of ${width}:${height}.
+    - This represents ONE complete individual back cover page.
+    - The back cover must maintain exactly the same dimensions and orientation as the front cover.
+    - Do NOT divide the width by 2.
+    - Fill the entire canvas edge-to-edge without white space, padding, borders, or margins.
 
     Back Cover Layout & Graphic Design Elements:
     - Story Blurb Block: Neatly framed, legible story summary text in the center area for the book: ${content}. Only if the content sounds like a story. If it sounds like a custom prompt supplied by the user then ignore. And write your own quotes as a summary based on the prompt.
@@ -334,10 +349,8 @@ const promptGuideForCoverImage = ({ authorName, content, illustrationStyle, size
 
     - Commercial Publishing Details:
     - Do NOT generate, draw, imitate, or include any QR code or barcode.
-    - Do NOT create any reserved white space, empty rectangular box, placeholder, or blank area for a QR code.
     - Generate the back cover illustration naturally with a complete, cohesive, full-bleed background extending to all four edges.
     - Keep important text, author credits, characters, and key illustration details away from the bottom-right corner, as a QR code will be added programmatically in that area after image generation.
-    - Do NOT overlap any text or any kind of stuff with QR code area. Always avoid overlapping with QR code area.
 
     Background Illustration & Spot Art:
     - A cohesive, gentle environment illustration from the story world (${content}) extending across the entire canvas to all four edges while framing the central text gracefully.
