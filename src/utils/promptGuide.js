@@ -319,56 +319,44 @@ const promptGuideForCoverImage = ({ authorName, content, illustrationStyle, size
     const { width, height } = getCoverDimensions(size);
     
     const data = `
-    A flat, borderless, full-bleed 2D digital illustration of a single-page children's picture book BACK COVER in ${illustrationStyle} style matching the story world of:
+    A flat, borderless, full-bleed 2D digital illustration for the closing page of a children's picture book in ${illustrationStyle} style matching the story world of:
     ${content}
 
     Important Instructions:
     - The provided content may be either a complete children's story or a custom illustration prompt supplied by the user.
-    - If the content is a complete story, understand its characters, setting, atmosphere, and overall theme. Create a visually appealing back cover illustration that reflects the story's world without reproducing a specific scene unnecessarily.
+    - If the content is a complete story, understand its characters, setting, atmosphere, and overall theme. Create a visually appealing closing illustration that reflects the story's world without reproducing a specific scene unnecessarily.
     - If the content is a custom prompt, interpret it as the user's creative direction and generate the illustration accordingly.
     - Do not treat instructions, descriptions, or prompt guidelines as text that must appear in the illustration.
-    - Do not include the words "Back Cover Illustration", "Hero Cover Illustration", or any instructional text in the artwork.
-    - Prefer an illustration without text. Only include a short, original, minimalist quote if it genuinely enhances the composition and is appropriate to the story.
     - Maintain a cohesive visual style, consistent characters, and a child-friendly atmosphere.
-    - Ensure the artwork fills the entire canvas without borders, frames, margins, or mockup elements.
 
     Canvas Size & Single-Page Orientation Logic (STRICT & HIGHEST PRIORITY):
     - Target Output Width: Exactly ${width}px.
     - Target Output Height: Exactly ${height}px.
     - Maintain the exact aspect ratio of ${width}:${height}.
-    - This represents ONE complete individual back cover page.
-    - The back cover must maintain exactly the same dimensions and orientation as the front cover.
-    - Fill the entire canvas edge-to-edge without white space, padding, borders, or margins.
+    - This represents ONE complete individual page.
+    - The page must maintain exactly the same dimensions and orientation as the front cover.
+    - Fill the entire canvas edge-to-edge with painted scenery.
 
-    Back Cover Layout & Graphic Design Elements:
+    Layout & Graphic Design Elements:
     - Story Blurb Block: Neatly framed, legible story summary text in the center area for the book: ${content}. Only if the content sounds like a story. If it sounds like a custom prompt supplied by the user then ignore. And write your own quotes as a summary based on the prompt.
+    - The story blurb block is the ONLY panel in the entire artwork.
 
-    - Author Credit: Neatly displayed credit near the bottom: "Written by ${authorName}".
-
-    - Commercial Publishing Details:
-    - Do NOT generate, draw, imitate, or include any QR code or barcode.
-    - Generate the back cover illustration naturally with a complete, cohesive, full-bleed background extending to all four edges.
-    - Keep important text, author credits, characters, and key illustration details away from the bottom-right corner, as a QR code will be added programmatically in that area after image generation.
+    - Author Credit: Neatly displayed credit, horizontally centered below the story blurb block: "Written by ${authorName}". Write it directly over the scenery.
 
     Background Illustration & Spot Art:
     - A cohesive, gentle environment illustration from the story world (${content}) extending across the entire canvas to all four edges while framing the central text gracefully.
-    - Soft, readable contrast behind the text area so all cover typography remains crisp and clear.
+    - The lower part of the page is one continuous painted scene from the left edge to the right edge, using the natural ground and scenery of the story world.
+    - The bottom-right corner is fully painted with the same scenery, colors, and textures as the bottom-left corner, using simple background details only.
+    - Place all characters and key illustration details in the upper, middle, and left areas of the page.
+    - Soft, readable contrast behind the text area so all typography remains crisp and clear.
 
     Visual Art Style:
     - ${illustrationStyle} with identical color palette, lighting warmth, and paper textures as the front cover.
 
-    Strict Constraints & Negative Directives:
-    - Render ONLY the specified blurb text and "Written by ${authorName}".
-    - Absolutely NO unreadable gibberish, NO messy placeholder scribbles, and NO speech bubbles.
-    - FLAT 2D ARTWORK ONLY: Do NOT generate a 3D book mockup, do NOT show a book sitting on a background or surface, do NOT draw a book spine, and do NOT add white borders or frames. The illustration must touch all 4 raw edges of the generated image.
-    
-    - STRICT QR CODE EXCLUSION:
-    - Do NOT generate, draw, render, imitate, or include any QR code, barcode, matrix code, or QR-like pattern anywhere in the illustration.
-    - Do NOT create any square-shaped arrangement of black and white modules, pixel patterns, grid patterns, or machine-readable codes.
-    - The bottom-right corner MUST remain completely clean and free of any QR-like graphics, patterns, text, or decorative elements.
-    - Do NOT reserve or draw a placeholder, white box, square frame, or empty QR container in this area.
-    - A real QR code will be added programmatically by the backend after image generation.
-    - The final illustration must contain NO QR code or QR-like visual elements whatsoever.    
+    Strict Constraints:
+    - Render ONLY the story blurb text and "Written by ${authorName}".
+    - All text must be correctly spelled, crisp, and readable.
+    - FLAT 2D ARTWORK ONLY: The illustration itself is the full image and must touch all 4 raw edges of the generated image.
     `;
     return data;
 };
