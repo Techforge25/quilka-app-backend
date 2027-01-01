@@ -43,7 +43,7 @@ const validateGenerateStoryTextWithAI = asyncHandler(async (request, response, n
     if(book.mode !== "AI") throw new ApiError(400, "To generate story with AI, the book 'mode' must be an AI");
 
     // Forward
-    request.payload = { userId, bookId, book, spreads, aiModel };
+    request.payload = { userId, bookId, book, spreads, aiModel: llm.model.text["gemini-3.5-flash"] };
     return next();
 }); 
 
