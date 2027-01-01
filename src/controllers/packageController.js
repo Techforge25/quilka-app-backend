@@ -5,6 +5,7 @@ const { emptyList } = require("../constants");
 const { getCache, setCache } = require("../redis/redisHelpers");
 const { applePay } = require("../service/apple-pay");
 const ApiError = require("../utils/ApiError");
+const FreeCredit = require("../models/freeCreditModel");
 
 // Fetch packages
 const fetchPackages = asyncHandler(async (request, response) => {
@@ -67,4 +68,22 @@ const fetchAppStorePackages = asyncHandler(async (request, response) => {
     return response.status(200).json(new ApiResponse(200, packages, "App store packages have been fetched"));
 });
 
-module.exports = { fetchPackages, fetchAppStorePackages };
+// Fetch free credit allowance (Free regenerations)
+const fetchCreditsAllowance = asyncHandler(async (request, response) => {
+    // Get from cache
+    const key = `freeCredits`;
+    let freeCredits = await getCache(key);
+    if(!freeCredits)
+    {
+        // Get from DB
+        freeCredits = await FreeCredit.findOne({}).select("credits enable").lean();
+        if(!freeCredits) throw new ApiError(404, "Free regeneration credits allowance not found");
+        await setCache(key, freeCredits, 60 * 24 * 7);
+    }
+
+    // Response
+    return response.status(200)
+    .json(new ApiResponse(200, { freeCredits: freeCredits.enable ? freeCredits.credits : 0 }, "Free regenerations have been fetched"));
+});
+
+module.exports = { fetchPackages, fetchAppStorePackages, fetchCreditsAllowance };
