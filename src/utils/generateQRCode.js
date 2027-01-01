@@ -6,7 +6,7 @@ const { websiteURL } = require("../constants");
 // Generate QR code and add it to cover image
 const generateQRCode = async (coverBuffer) => {
     // QR code dimensions
-    const qrWidth = 150;
+    const qrWidth = 140;
     const qrSize = 140;
 
     // Generate QR code
@@ -22,7 +22,7 @@ const generateQRCode = async (coverBuffer) => {
     const { width, height } = await sharp(coverBuffer).metadata();
 
     // Validate cover dimensions
-    if (!width || !height || width < qrSize + 50 || height < qrSize + 50) throw new Error("Cover image dimensions are too small for QR code placement");
+    if(!width || !height || width < qrSize + 50 || height < qrSize + 50) throw new Error("Cover image dimensions are too small for QR code placement");
 
     // QR code positioning
     const padding = 10;
