@@ -70,31 +70,53 @@ const allowedIllustrationStyles = [
 ];
 
 // Allowed illustration sizes
-const allowedIllustrationSizes = [
-    { size: '185 x 370', aspectRatio: "1:1" },
-    { size: '185 x 462', aspectRatio: "4:5" },
-    { size: '185 x 478', aspectRatio: "3:4" },
-    { size: '185 x 528', aspectRatio: "7:10" },
+// const allowedIllustrationSizes = [
+//     { size: '185 x 370', aspectRatio: "1:1" },
+//     { size: '185 x 462', aspectRatio: "4:5" },
+//     { size: '185 x 478', aspectRatio: "3:4" },
+//     { size: '185 x 528', aspectRatio: "7:10" },
 
-    { size: '185 x 296', aspectRatio: "5:4" },
-    { size: '370 x 370', aspectRatio: "1:1" },
-    { size: '370 x 462', aspectRatio: "4:5" },
-    { size: '370 x 478', aspectRatio: "3:4" },
+//     { size: '185 x 296', aspectRatio: "5:4" },
+//     { size: '370 x 370', aspectRatio: "1:1" },
+//     { size: '370 x 462', aspectRatio: "4:5" },
+//     { size: '370 x 478', aspectRatio: "3:4" },
 
-    { size: '370 x 528', aspectRatio: "7:10" },
-    { size: '370 x 296', aspectRatio: "5:4" },
-    { size: '370 x 148', aspectRatio: "1:1" },
-    { size: '370 x 184', aspectRatio: "4:5" },
+//     { size: '370 x 528', aspectRatio: "7:10" },
+//     { size: '370 x 296', aspectRatio: "5:4" },
+//     { size: '370 x 148', aspectRatio: "1:1" },
+//     { size: '370 x 184', aspectRatio: "4:5" },
 
-    { size: '370 x 191', aspectRatio: "3:4" },
-    { size: '370 x 211', aspectRatio: "7:10" },
-    { size: '370 x 118', aspectRatio: "5:4" },
-    { size: '185 x 259', aspectRatio: "1:1" },
+//     { size: '370 x 191', aspectRatio: "3:4" },
+//     { size: '370 x 211', aspectRatio: "7:10" },
+//     { size: '370 x 118', aspectRatio: "5:4" },
+//     { size: '185 x 259', aspectRatio: "1:1" },
     
-    { size: '185 x 323', aspectRatio: "4:5" },
-    { size: '185 x 334', aspectRatio: "3:4" },
-    { size: '185 x 369', aspectRatio: "7:10" },
-    { size: '185 x 207', aspectRatio: "5:4" }
+//     { size: '185 x 323', aspectRatio: "4:5" },
+//     { size: '185 x 334', aspectRatio: "3:4" },
+//     { size: '185 x 369', aspectRatio: "7:10" },
+//     { size: '185 x 207', aspectRatio: "5:4" }
+// ];
+const allowedIllustrationSizes = [
+    // Classic Story Book / cover (half width, same height)
+    { size: '185 x 370', aspectRatio: "1:2" },     // Large Square / Square
+    { size: '185 x 462', aspectRatio: "2:5" },     // Portrait
+    { size: '185 x 478', aspectRatio: "0.39:1" },  // Large Portrait
+    { size: '185 x 528', aspectRatio: "0.35:1" },  // Compact Portrait
+    { size: '185 x 296', aspectRatio: "5:8" },     // Landscape
+
+    // Full Spread Adventure (full spread)
+    { size: '370 x 370', aspectRatio: "1:1" },     // Large Square / Square
+    { size: '370 x 462', aspectRatio: "4:5" },     // Portrait
+    { size: '370 x 478', aspectRatio: "3:4" },     // Large Portrait (approx)
+    { size: '370 x 528', aspectRatio: "7:10" },    // Compact Portrait
+    { size: '370 x 296', aspectRatio: "5:4" },     // Landscape
+
+    // Two Connected Scenes (top half, 50% image / 50% text) — NEW correct sizes
+    { size: '370 x 185', aspectRatio: "2:1" },     // Large Square / Square
+    { size: '370 x 231', aspectRatio: "1.60:1" },  // Portrait
+    { size: '370 x 239', aspectRatio: "1.55:1" },  // Large Portrait
+    { size: '370 x 264', aspectRatio: "1.40:1" },  // Compact Portrait
+    { size: '370 x 148', aspectRatio: "2.5:1" },   // Landscape
 ];
 
 // Allowed text sizes
