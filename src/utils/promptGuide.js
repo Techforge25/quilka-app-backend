@@ -294,7 +294,6 @@ const promptGuideForFrontImage = ({ bookTitle, content, illustrationStyle, size 
     - Maintain the exact aspect ratio of ${width}:${height}.
     - This represents ONE complete individual front cover page.
     - The front cover must maintain the same dimensions and orientation as the back cover.
-    - Do NOT divide the width by 2.
     - Fill the entire canvas edge-to-edge without white space, padding, borders, or margins.
 
     Front Cover Typography & Layout:
@@ -339,7 +338,6 @@ const promptGuideForCoverImage = ({ authorName, content, illustrationStyle, size
     - Maintain the exact aspect ratio of ${width}:${height}.
     - This represents ONE complete individual back cover page.
     - The back cover must maintain exactly the same dimensions and orientation as the front cover.
-    - Do NOT divide the width by 2.
     - Fill the entire canvas edge-to-edge without white space, padding, borders, or margins.
 
     Back Cover Layout & Graphic Design Elements:
