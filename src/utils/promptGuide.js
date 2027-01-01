@@ -3,7 +3,7 @@ const ApiError = require("./ApiError");
 // Get cover dimensions
 const getCoverDimensions = (size) => {
     const [width, height] = size.split("x").map(value => Number(value.trim()));
-    return { width, height };
+    return { width: width / 2, height };
 };
 
 // Prompt guide for story prompt validation
